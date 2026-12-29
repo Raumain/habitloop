@@ -747,7 +747,9 @@ while IFS=$'\t' read -r slug order; do
     mark_blocked "$slug" "$missing_dep"
     continue
   fi
-  run_story "$slug" "$order" || true
+  # stdin doit être /dev/null pour que la session worker (ou tout sous-processus)
+  # ne consomme pas les lignes restantes du flux de la boucle.
+  run_story "$slug" "$order" </dev/null || true
 done < <(jq -r '.stories | sort_by(.order, .id)[] | [.id, (.order | tostring)] | @tsv' "$STATE_FILE")
 
 # ---------------------------------------------------------------------------
