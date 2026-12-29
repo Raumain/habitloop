@@ -6,7 +6,7 @@ import {
 } from '@/db/repositories/completions';
 import { getHabitById, listHabits } from '../habits';
 import { refreshReminderForItem } from '../notifications/service';
-import { getTaskById, listTasksByDueDate } from '../tasks';
+import { getTaskById, listTasksDueOnOrBefore } from '../tasks';
 import { toLocalIsoDate } from '../tasks/validation';
 import { buildCompletionId, buildTodayItems } from './build';
 import type { TodayItem, TodayItemKind } from './types';
@@ -15,7 +15,7 @@ export function listTodayItems(date: Date = new Date()): TodayItem[] {
   const completedOn = toLocalIsoDate(date);
   return buildTodayItems({
     habits: listHabits(),
-    tasks: listTasksByDueDate(completedOn),
+    tasks: listTasksDueOnOrBefore(completedOn),
     completions: listCompletionRowsByDate(completedOn),
     date,
   });

@@ -1,18 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { TodayItemCard } from '@/components/today-item-card';
-import {
-  SYSTEM_CATEGORY_NAME,
-  isSystemCategory,
-  listCategories,
-  type Category,
-} from '@/modules/categories';
+import { listCategories, type Category } from '@/modules/categories';
 import {
   NOTIFICATION_PERMISSION_ERROR_MESSAGE,
   getNotificationPermissionState,
@@ -21,21 +16,29 @@ import {
 } from '@/modules/notifications';
 import { toLocalIsoDate } from '@/modules/tasks';
 import {
+  countIncomplete,
+  filterTodayItems,
   formatLongFrenchDate,
+  groupTodayItems,
   listTodayItems,
   summarizeToday,
   toggleCompletionInList,
   toggleTodayItemCompleted,
   type TodayItem,
+  type TodayItemKind,
 } from '@/modules/today';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
+
+type ActiveTab = TodayItemKind;
 
 export default function TodayScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [items, setItems] = useState<TodayItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('task');
+  const [expandedCompleted, setExpandedCompleted] = useState<Record<string, boolean>>({});
   const [todayDate, setTodayDate] = useState(() => new Date());
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -100,16 +103,6 @@ export default function TodayScreen() {
     }
   };
 
-  const categoryName = (categoryId: string | null): string | null => {
-    if (!categoryId) {
-      return null;
-    }
-    const match = categories.find(
-      (category) => category.id === categoryId && !isSystemCategory(category),
-    );
-    return match?.name ?? SYSTEM_CATEGORY_NAME;
-  };
-
   const openItem = (item: TodayItem) => {
     if (item.kind === 'habit') {
       router.push({ pathname: '/habit/[id]', params: { id: item.id } });
@@ -169,7 +162,39 @@ export default function TodayScreen() {
     }
   };
 
-  const progress = summarizeToday(items);
+  const toggleCompletedSection = (groupKey: string) => {
+    setExpandedCompleted((current) => ({
+      ...current,
+      [groupKey]: !current[groupKey],
+    }));
+  };
+
+  const openFullScreen = () => {
+    if (activeTab === 'task') {
+      router.push('/tasks');
+    } else {
+      router.push('/habits');
+    }
+  };
+
+  const openCreateScreen = () => {
+    if (activeTab === 'task') {
+      router.push('/task/new');
+    } else {
+      router.push('/habit/new');
+    }
+  };
+
+  const isTaskTab = activeTab === 'task';
+  const taskItems = filterTodayItems(items, 'task');
+  const habitItems = filterTodayItems(items, 'habit');
+  const taskIncomplete = countIncomplete(taskItems);
+  const habitIncomplete = countIncomplete(habitItems);
+  const activeItems = isTaskTab ? taskItems : habitItems;
+  const groups = groupTodayItems(activeItems, categories);
+  const openFullLabel = isTaskTab ? 'Ouvrir les tâches' : 'Ouvrir les habitudes';
+
+  const progress = summarizeToday(activeItems);
   const ratio = progress.total === 0 ? 0 : progress.completed / progress.total;
   const percent = Math.round(ratio * 100);
   const progressLabel = `${progress.completed} sur ${progress.total} ${
@@ -266,6 +291,89 @@ export default function TodayScreen() {
         </View>
       </View>
 
+      <View style={styles.tabBar}>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityLabel={`Tâches, ${taskIncomplete} à faire`}
+          accessibilityState={{ selected: isTaskTab }}
+          onPress={() => setActiveTab('task')}
+          style={({ pressed }) => [
+            styles.tab,
+            {
+              backgroundColor: isTaskTab ? colors.primary : colors.surface,
+              borderColor: isTaskTab ? colors.primary : colors.border,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: isTaskTab ? colors.onPrimary : colors.text },
+            ]}
+          >
+            Tâches
+          </Text>
+          <View
+            style={[
+              styles.tabBadge,
+              {
+                backgroundColor: isTaskTab ? colors.surface : colors.surfaceMuted,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.tabBadgeLabel,
+                { color: isTaskTab ? colors.primary : colors.text },
+              ]}
+            >
+              {taskIncomplete}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityLabel={`Habitudes, ${habitIncomplete} à faire`}
+          accessibilityState={{ selected: !isTaskTab }}
+          onPress={() => setActiveTab('habit')}
+          style={({ pressed }) => [
+            styles.tab,
+            {
+              backgroundColor: !isTaskTab ? colors.primary : colors.surface,
+              borderColor: !isTaskTab ? colors.primary : colors.border,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: !isTaskTab ? colors.onPrimary : colors.text },
+            ]}
+          >
+            Habitudes
+          </Text>
+          <View
+            style={[
+              styles.tabBadge,
+              {
+                backgroundColor: !isTaskTab ? colors.surface : colors.surfaceMuted,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.tabBadgeLabel,
+                { color: !isTaskTab ? colors.primary : colors.text },
+              ]}
+            >
+              {habitIncomplete}
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+
       {loadError ? (
         <View style={[styles.messageCard, { backgroundColor: colors.dangerSoft }]}>
           <Text style={[styles.messageText, { color: colors.danger }]}>{loadError}</Text>
@@ -294,7 +402,7 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
-      {!loadError && loaded && items.length > 0 ? (
+      {!loadError && loaded && activeItems.length > 0 ? (
         <View style={[styles.progressCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.progressHeader}>
             <Text style={[styles.progressLabel, { color: colors.text }]}>{progressLabel}</Text>
@@ -316,38 +424,107 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
-      {!loadError && loaded && items.length === 0 ? (
+      {!loadError && loaded && activeItems.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            Rien de prévu aujourd’hui
+            {isTaskTab ? 'Aucune tâche pour aujourd’hui' : 'Aucune habitude prévue aujourd’hui'}
           </Text>
           <Text style={[styles.emptyDetail, { color: colors.textMuted }]}>
-            Ajoutez une habitude ou une tâche pour suivre votre journée depuis cet écran.
+            {isTaskTab
+              ? 'Ajoutez une tâche pour suivre votre journée depuis cet écran.'
+              : 'Ajoutez une habitude pour suivre votre journée depuis cet écran.'}
           </Text>
           <View style={styles.emptyActions}>
-            <Button title="Voir les habitudes" variant="secondary" onPress={() => router.push('/habits')} />
-            <Button title="Nouvelle tâche" onPress={() => router.push('/task/new')} />
+            <Button
+              title={isTaskTab ? 'Nouvelle tâche' : 'Nouvelle habitude'}
+              onPress={openCreateScreen}
+            />
+            <Button title={openFullLabel} variant="secondary" onPress={openFullScreen} />
           </View>
         </View>
       ) : null}
 
-      {!loadError && items.length > 0 ? (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => item.key}
-          extraData={pendingKey}
+      {!loadError && activeItems.length > 0 ? (
+        <ScrollView
           contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          renderItem={({ item }) => (
-            <TodayItemCard
-              item={item}
-              categoryName={categoryName(item.categoryId)}
-              busy={pendingKey === item.key}
-              onToggle={() => handleToggle(item)}
-              onPress={() => openItem(item)}
-            />
-          )}
-        />
+          showsVerticalScrollIndicator={false}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={openFullLabel}
+            onPress={openFullScreen}
+            style={({ pressed }) => [
+              styles.openFullButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.openFullLabel, { color: colors.primary }]}>
+              {openFullLabel} →
+            </Text>
+          </Pressable>
+
+          {groups.map((group) => {
+            const groupKey = `${activeTab}:${group.categoryId ?? 'uncategorized'}`;
+            const expanded = expandedCompleted[groupKey] === true;
+            return (
+              <View key={groupKey} style={styles.group}>
+                <Text style={[styles.groupTitle, { color: colors.text }]}>
+                  {group.categoryName}
+                </Text>
+                {group.active.map((item) => (
+                  <TodayItemCard
+                    key={item.key}
+                    item={item}
+                    categoryName={null}
+                    busy={pendingKey === item.key}
+                    onToggle={() => handleToggle(item)}
+                    onPress={() => openItem(item)}
+                  />
+                ))}
+                {group.completed.length > 0 ? (
+                  <View style={styles.completedSection}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${
+                        expanded ? 'Replier' : 'Déplier'
+                      } les éléments terminés de ${group.categoryName}`}
+                      accessibilityState={{ expanded }}
+                      onPress={() => toggleCompletedSection(groupKey)}
+                      style={({ pressed }) => [
+                        styles.completedToggle,
+                        {
+                          backgroundColor: colors.surfaceMuted,
+                          borderColor: colors.border,
+                          opacity: pressed ? 0.75 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.completedToggleLabel, { color: colors.textMuted }]}>
+                        {`${expanded ? '▾' : '▸'} Terminés (${group.completed.length})`}
+                      </Text>
+                    </Pressable>
+                    {expanded
+                      ? group.completed.map((item) => (
+                          <TodayItemCard
+                            key={item.key}
+                            item={item}
+                            categoryName={null}
+                            busy={pendingKey === item.key}
+                            onToggle={() => handleToggle(item)}
+                            onPress={() => openItem(item)}
+                          />
+                        ))
+                      : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </ScrollView>
       ) : null}
     </SafeAreaView>
   );
@@ -411,6 +588,39 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     fontWeight: '700',
   },
+  tabBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.sm,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+  },
+  tabLabel: {
+    fontSize: typography.body,
+    fontWeight: '700',
+  },
+  tabBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  tabBadgeLabel: {
+    fontSize: typography.tiny,
+    fontWeight: '800',
+  },
   progressCard: {
     marginHorizontal: spacing.xl,
     marginBottom: spacing.sm,
@@ -445,9 +655,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
-  separator: {
-    height: spacing.md,
+  openFullButton: {
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  openFullLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
+  },
+  group: {
+    gap: spacing.md,
+  },
+  groupTitle: {
+    fontSize: typography.body,
+    fontWeight: '800',
+  },
+  completedSection: {
+    gap: spacing.md,
+  },
+  completedToggle: {
+    alignSelf: 'flex-start',
+    minHeight: 34,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  completedToggleLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
   },
   emptyState: {
     flex: 1,

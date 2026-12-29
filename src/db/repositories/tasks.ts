@@ -35,6 +35,18 @@ export function listTaskRowsByDueDate(dueDate: string, database: Database = db):
     .all();
 }
 
+export function listTaskRowsDueOnOrBefore(
+  dueDate: string,
+  database: Database = db,
+): TaskRow[] {
+  return database
+    .select()
+    .from(tasks)
+    .where(and(lte(tasks.dueDate, dueDate), isNull(tasks.deletedAt)))
+    .orderBy(asc(tasks.dueDate), asc(tasks.createdAt), asc(tasks.name))
+    .all();
+}
+
 export function listTaskRowsBetween(
   startDate: string,
   endDate: string,

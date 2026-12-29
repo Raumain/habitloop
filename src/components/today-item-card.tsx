@@ -40,6 +40,7 @@ export function TodayItemCard({
   const metaParts = [
     item.kind === 'habit' ? 'Habitude' : 'Tâche',
     item.scheduleLabel,
+    item.overdue ? 'En retard' : null,
     categoryName,
   ].filter((part): part is string => typeof part === 'string' && part.length > 0);
   const toggleLabel = item.completed

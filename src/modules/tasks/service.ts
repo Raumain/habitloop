@@ -8,6 +8,7 @@ import {
   listTaskRows,
   listTaskRowsBetween,
   listTaskRowsByDueDate,
+  listTaskRowsDueOnOrBefore,
   softDeleteTaskRow,
   updateTaskRow,
 } from '@/db/repositories/tasks';
@@ -74,6 +75,10 @@ export function listTasks(): Task[] {
 
 export function listTasksByDueDate(dueDate: string): Task[] {
   return listTaskRowsByDueDate(dueDate).map(rowToTask);
+}
+
+export function listTasksDueOnOrBefore(dueDate: string): Task[] {
+  return listTaskRowsDueOnOrBefore(dueDate).map(rowToTask);
 }
 
 export function listTasksBetween(startDate: string, endDate: string): Task[] {

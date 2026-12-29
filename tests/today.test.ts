@@ -3,14 +3,20 @@ import { describe, expect, test } from 'bun:test';
 import {
   buildCompletionId,
   buildTodayItems,
+  countIncomplete,
+  filterTodayItems,
   formatLongFrenchDate,
+  groupTodayItems,
   summarizeToday,
   toggleCompletionInList,
   todayItemKey,
 } from '../src/modules/today/build';
 import type {
+  TodayCategorySource,
   TodayCompletionSource,
   TodayHabitSource,
+  TodayItem,
+  TodayItemKind,
   TodayTaskSource,
 } from '../src/modules/today/types';
 
@@ -79,6 +85,13 @@ const tasks: TodayTaskSource[] = [
     categoryId: null,
   },
   {
+    id: 't-late',
+    name: 'Retard',
+    dueDate: '2026-12-28',
+    criticality: 'normal',
+    categoryId: null,
+  },
+  {
     id: 't-other',
     name: 'Demain',
     dueDate: '2026-12-30',
@@ -93,7 +106,7 @@ const completions: TodayCompletionSource[] = [
 ];
 
 describe('buildTodayItems', () => {
-  test('filtre les habitudes dues et les tâches échues aujourd’hui', () => {
+  test('filtre les habitudes dues et les tâches échues aujourd’hui ou en retard', () => {
     const items = buildTodayItems({ habits, tasks, completions, date: today });
     expect(items.map((item) => item.key)).toEqual([
       'habit:h-weekly',
@@ -101,7 +114,18 @@ describe('buildTodayItems', () => {
       'habit:h-monthly',
       'habit:h-daily',
       'task:t-normal',
+      'task:t-late',
     ]);
+  });
+
+  test('marque les tâches en retard et exclut les tâches futures', () => {
+    const items = buildTodayItems({ habits, tasks, completions, date: today });
+    const byKey = new Map(items.map((item) => [item.key, item]));
+    expect(byKey.get('task:t-late')).toMatchObject({ overdue: true });
+    expect(byKey.get('task:t-normal')).toMatchObject({ overdue: false });
+    expect(byKey.get('task:t-urgent')).toMatchObject({ overdue: false });
+    expect(byKey.get('habit:h-weekly')).toMatchObject({ overdue: false });
+    expect(byKey.has('task:t-other')).toBe(false);
   });
 
   test('trie urgent > important > normal, puis heure fixe puis nom', () => {
@@ -110,6 +134,7 @@ describe('buildTodayItems', () => {
       'urgent',
       'urgent',
       'important',
+      'normal',
       'normal',
       'normal',
     ]);
@@ -143,7 +168,130 @@ describe('buildTodayItems', () => {
 
   test('résume l’avancement du jour', () => {
     const items = buildTodayItems({ habits, tasks, completions, date: today });
-    expect(summarizeToday(items)).toEqual({ total: 5, completed: 1, remaining: 4 });
+    expect(summarizeToday(items)).toEqual({ total: 6, completed: 1, remaining: 5 });
+  });
+});
+
+describe('filterTodayItems et countIncomplete', () => {
+  test('filtre les entrées par type', () => {
+    const items = buildTodayItems({ habits, tasks, completions, date: today });
+    const taskItems = filterTodayItems(items, 'task');
+    const habitItems = filterTodayItems(items, 'habit');
+    expect(taskItems.map((item) => item.key)).toEqual([
+      'task:t-urgent',
+      'task:t-normal',
+      'task:t-late',
+    ]);
+    expect(habitItems.map((item) => item.key)).toEqual([
+      'habit:h-weekly',
+      'habit:h-monthly',
+      'habit:h-daily',
+    ]);
+    expect(taskItems.every((item) => item.kind === 'task')).toBe(true);
+    expect(habitItems.every((item) => item.kind === 'habit')).toBe(true);
+  });
+
+  test('compte uniquement les entrées incomplètes', () => {
+    const items = buildTodayItems({ habits, tasks, completions, date: today });
+    expect(countIncomplete(items)).toBe(5);
+    expect(countIncomplete(filterTodayItems(items, 'task'))).toBe(2);
+    expect(countIncomplete(filterTodayItems(items, 'habit'))).toBe(3);
+  });
+});
+
+function makeItem(partial: Partial<TodayItem> & { key: string }): TodayItem {
+  const [kindPart, idPart] = partial.key.split(':');
+  const kind: TodayItemKind = kindPart === 'habit' ? 'habit' : 'task';
+  return {
+    key: partial.key,
+    kind,
+    id: idPart ?? partial.key,
+    name: partial.name ?? partial.key,
+    criticality: partial.criticality ?? 'normal',
+    categoryId: partial.categoryId ?? null,
+    scheduleLabel: null,
+    fixedTime: null,
+    completed: partial.completed ?? false,
+    completedAt: partial.completedAt ?? null,
+    overdue: partial.overdue ?? false,
+  };
+}
+
+const groupCategories: TodayCategorySource[] = [
+  { id: 'cat-sante', name: 'Santé', isSystem: false },
+  { id: 'cat-maison', name: 'Maison', isSystem: false },
+  { id: 'cat-ecole', name: 'École', isSystem: false },
+  { id: 'system-uncategorized', name: 'Non catégorisé', isSystem: true },
+];
+
+describe('groupTodayItems', () => {
+  test('regroupe par catégorie, masque les vides et place Non catégorisé en dernier', () => {
+    const items = [
+      makeItem({ key: 'habit:sante', categoryId: 'cat-sante' }),
+      makeItem({ key: 'task:ecole', categoryId: 'cat-ecole' }),
+      makeItem({ key: 'task:nulle', categoryId: null }),
+      makeItem({ key: 'task:inconnue', categoryId: 'cat-disparue' }),
+      makeItem({ key: 'task:systeme', categoryId: 'system-uncategorized' }),
+    ];
+
+    const groups = groupTodayItems(items, groupCategories);
+    expect(groups.map((group) => group.categoryName)).toEqual([
+      'École',
+      'Santé',
+      'Non catégorisé',
+    ]);
+    expect(groups[0]).toMatchObject({ categoryId: 'cat-ecole', isSystem: false });
+    expect(groups[1]).toMatchObject({ categoryId: 'cat-sante', isSystem: false });
+    const uncategorized = groups[2];
+    expect(uncategorized).toMatchObject({
+      categoryId: null,
+      categoryName: 'Non catégorisé',
+      isSystem: true,
+    });
+    expect(uncategorized?.active.map((item) => item.key)).toEqual([
+      'task:inconnue',
+      'task:nulle',
+      'task:systeme',
+    ]);
+    expect(groups.some((group) => group.categoryName === 'Maison')).toBe(false);
+  });
+
+  test('sépare actifs et terminés puis trie chaque section par criticité', () => {
+    const items = [
+      makeItem({ key: 'task:normal-actif', categoryId: 'cat-sante', criticality: 'normal' }),
+      makeItem({ key: 'task:urgent-actif', categoryId: 'cat-sante', criticality: 'urgent' }),
+      makeItem({
+        key: 'task:important-actif',
+        categoryId: 'cat-sante',
+        criticality: 'important',
+      }),
+      makeItem({
+        key: 'task:normal-termine',
+        categoryId: 'cat-sante',
+        criticality: 'normal',
+        completed: true,
+        completedAt: 10,
+      }),
+      makeItem({
+        key: 'task:urgent-termine',
+        categoryId: 'cat-sante',
+        criticality: 'urgent',
+        completed: true,
+        completedAt: 20,
+      }),
+    ];
+
+    const groups = groupTodayItems(items, groupCategories);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.active.map((item) => item.key)).toEqual([
+      'task:urgent-actif',
+      'task:important-actif',
+      'task:normal-actif',
+    ]);
+    expect(groups[0]?.completed.map((item) => item.key)).toEqual([
+      'task:urgent-termine',
+      'task:normal-termine',
+    ]);
   });
 });
 

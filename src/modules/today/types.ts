@@ -14,6 +14,21 @@ export interface TodayItem {
   fixedTime: string | null;
   completed: boolean;
   completedAt: number | null;
+  overdue: boolean;
+}
+
+export interface TodayCategorySource {
+  id: string;
+  name: string;
+  isSystem: boolean;
+}
+
+export interface TodayGroup {
+  categoryId: string | null;
+  categoryName: string;
+  isSystem: boolean;
+  active: TodayItem[];
+  completed: TodayItem[];
 }
 
 export interface TodayHabitSource {
