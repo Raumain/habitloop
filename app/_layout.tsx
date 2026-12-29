@@ -1,0 +1,79 @@
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { db } from '@/db/client';
+import migrations from '@/db/migrations';
+import { spacing, typography, palettes } from '@/theme/tokens';
+import { ThemeHydrator } from '@/theme/theme-provider';
+
+void SplashScreen.preventAutoHideAsync().catch(() => {
+  // Le splash peut déjà être masqué lors d'un rechargement rapide.
+});
+
+export default function RootLayout() {
+  const { success, error } = useMigrations(db, migrations);
+  const scheme = useColorScheme();
+
+  useEffect(() => {
+    if (success || error) {
+      void SplashScreen.hideAsync().catch(() => undefined);
+    }
+  }, [success, error]);
+
+  if (error) {
+    const colors = palettes[scheme === 'dark' ? 'dark' : 'light'];
+    return (
+      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+        <Text style={[styles.errorTitle, { color: colors.text }]}>
+          Impossible d’initialiser la base de données locale.
+        </Text>
+        <Text style={[styles.errorDetail, { color: colors.textMuted }]}>
+          Fermez puis rouvrez l’application. Si le problème persiste, vérifiez l’espace de stockage
+          disponible sur l’appareil.
+        </Text>
+      </View>
+    );
+  }
+
+  if (!success) {
+    return null;
+  }
+
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <StatusBar style="auto" />
+      <ThemeHydrator />
+      <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="habit/[id]" />
+      </Stack>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xxl,
+    gap: spacing.md,
+  },
+  errorTitle: {
+    fontSize: typography.heading,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorDetail: {
+    fontSize: typography.body,
+    textAlign: 'center',
+  },
+});
