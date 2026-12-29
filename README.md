@@ -95,3 +95,11 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Module `src/modules/calendar/` : calculs purs des bornes de période, grille mensuelle, libellés français et composition des entrées (`build.ts`, `dates.ts`), testable hors appareil ; repository `src/db/repositories/tasks.ts` étendu avec `listTaskRowsBetween`.
 - Données lues uniquement depuis SQLite local (`habits`, `tasks`, `completions`), aucune requête réseau : le calendrier fonctionne hors ligne.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #7 — Gagner de l’XP et monter de niveau
+
+- Module `src/modules/gamification/` : calcul pur et testable hors appareil (`xp.ts`) — 10 XP par habitude complétée, 5 XP par tâche complétée, niveau 1 à 0 XP et seuil cumulé `100 × (n − 1)` pour le niveau n (100 XP par niveau, progression linéaire). L’XP n’est comptée qu’une fois par occurrence et par jour.
+- L’XP cumulée est dérivée de l’historique local `completions` (aucune table supplémentaire) : cocher ou décocher une entrée met immédiatement à jour l’XP et le niveau, et le calcul fonctionne hors ligne.
+- Écran `app/stats.tsx`, accessible depuis le bouton « Stats » de l’écran Aujourd’hui : niveau courant, XP cumulée, barre de progression vers le niveau suivant et détail par habitudes et tâches.
+- Arbitrage story / spec : la story #7 indique « 10 XP par complétion » et un coût de niveau croissant de +50 XP ; la spec (contrainte dure) et le PRD imposent 10 XP par habitude, 5 XP par tâche et un seuil cumulé de `100 × (n − 1)`. C’est la spec qui est appliquée.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

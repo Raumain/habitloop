@@ -5,6 +5,14 @@ import { completions, type CompletionRow, type NewCompletionRow } from '../schem
 
 type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+export function listCompletionRows(database: Database = db): CompletionRow[] {
+  return database
+    .select()
+    .from(completions)
+    .orderBy(asc(completions.completedOn), asc(completions.itemId))
+    .all();
+}
+
 export function listCompletionRowsByDate(
   completedOn: string,
   database: Database = db,
