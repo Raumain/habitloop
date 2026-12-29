@@ -1,4 +1,4 @@
-import { addDaysIso, startOfWeekIso } from '../calendar/dates';
+import { SHORT_MONTH_NAMES, addDaysIso, startOfWeekIso } from '../calendar/dates';
 import { isValidIsoDate, parseIsoDate, toLocalIsoDate } from '../tasks/validation';
 import {
   HEATMAP_MODES,
@@ -13,20 +13,9 @@ import {
 /** Période affichée par défaut : 20 semaines (environ cinq mois). */
 export const DEFAULT_HEATMAP_WEEKS = 20;
 
-const SHORT_MONTH_NAMES = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-] as const;
+// Un libellé de mois occupe environ quatre colonnes : on espace les libellés
+// datant de moins de quatre semaines pour éviter tout chevauchement.
+const MONTH_LABEL_MIN_GAP_WEEKS = 4;
 
 export interface HeatmapWindow {
   /** Lundi de la première semaine affichée. */
@@ -83,7 +72,7 @@ export function levelForCount(count: number, maxCount: number): HeatmapColorLeve
   return Math.min(4, Math.max(1, scaled)) as HeatmapColorLevel;
 }
 
-function monthLabelFor(weekStart: string, previousWeekStart: string | null): string | null {
+function monthLabelForWeek(weekStart: string, previousWeekStart: string | null): string | null {
   const date = parseIsoDate(weekStart);
   if (!date) {
     return null;
@@ -99,6 +88,27 @@ function monthLabelFor(weekStart: string, previousWeekStart: string | null): str
     }
   }
   return SHORT_MONTH_NAMES[date.getMonth()];
+}
+
+/**
+ * Libellés de mois affichés au-dessus des colonnes : un libellé au premier
+ * changement de mois, puis uniquement s'il reste au moins quatre semaines
+ * d'écart avec le libellé suivant (les mois récents sont prioritaires).
+ */
+function computeMonthLabels(weekStarts: readonly string[]): (string | null)[] {
+  const candidates = weekStarts.map((weekStart, index) =>
+    monthLabelForWeek(weekStart, index > 0 ? weekStarts[index - 1] : null),
+  );
+  const labels: (string | null)[] = weekStarts.map(() => null);
+  let nextKeptIndex = Number.POSITIVE_INFINITY;
+  for (let index = weekStarts.length - 1; index >= 0; index -= 1) {
+    const candidate = candidates[index];
+    if (candidate !== null && nextKeptIndex - index >= MONTH_LABEL_MIN_GAP_WEEKS) {
+      labels[index] = candidate;
+      nextKeptIndex = index;
+    }
+  }
+  return labels;
 }
 
 interface RawDayCounts {
@@ -181,6 +191,7 @@ export function computeHeatmap({
   }
 
   const maxCount = rawDays.reduce((max, day) => (day.count > max ? day.count : max), 0);
+  const monthLabels = computeMonthLabels(weekStarts);
 
   const weeksOut: HeatmapWeek[] = [];
   const allDays: HeatmapDay[] = [];
@@ -211,7 +222,7 @@ export function computeHeatmap({
     }
     weeksOut.push({
       startDate: weekStart,
-      monthLabel: monthLabelFor(weekStart, weekIndex > 0 ? weekStarts[weekIndex - 1] : null),
+      monthLabel: monthLabels[weekIndex],
       days,
     });
   });

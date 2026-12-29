@@ -101,11 +101,12 @@ describe('fenêtre et grille de la heatmap', () => {
     expect(summary.days.filter((day) => day.isToday)).toHaveLength(1);
   });
 
-  test('libelle les mois au changement de mois uniquement', () => {
-    const summary = computeHeatmap({ completions: [], today: TODAY, weeks: 6 });
+  test('libelle les mois sans chevauchement, en priorisant les plus récents', () => {
+    const short = computeHeatmap({ completions: [], today: TODAY, weeks: 6 });
 
     // Semaines : 23 nov., 30 nov., 7 déc., 14 déc., 21 déc., 28 déc.
-    expect(summary.weeks.map((week) => week.startDate)).toEqual([
+    // Les 23 nov. sont trop proches des 7 déc. : seul « déc. » est affiché.
+    expect(short.weeks.map((week) => week.startDate)).toEqual([
       '2026-11-23',
       '2026-11-30',
       '2026-12-07',
@@ -113,14 +114,24 @@ describe('fenêtre et grille de la heatmap', () => {
       '2026-12-21',
       '2026-12-28',
     ]);
-    expect(summary.weeks.map((week) => week.monthLabel)).toEqual([
-      'nov.',
+    expect(short.weeks.map((week) => week.monthLabel)).toEqual([
+      null,
       null,
       'déc.',
       null,
       null,
       null,
     ]);
+
+    // Sur 20 semaines (17 août → 29 décembre), les libellés sont espacés d'au moins 4 semaines.
+    const long = computeHeatmap({ completions: [], today: TODAY });
+    const labeled = long.weeks
+      .map((week, index) => ({ index, label: week.monthLabel }))
+      .filter((entry): entry is { index: number; label: string } => entry.label !== null);
+    expect(labeled.map((entry) => entry.label)).toEqual(['sept.', 'oct.', 'nov.', 'déc.']);
+    for (let index = 1; index < labeled.length; index += 1) {
+      expect(labeled[index].index - labeled[index - 1].index).toBeGreaterThanOrEqual(4);
+    }
   });
 });
 

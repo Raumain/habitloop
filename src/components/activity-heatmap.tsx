@@ -9,6 +9,7 @@ import {
   type HeatmapMode,
   type HeatmapSummary,
 } from '@/modules/stats';
+import { formatFrenchDate } from '@/modules/tasks/validation';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -21,14 +22,7 @@ const MAX_CELL_SIZE = 16;
 const MAX_GRID_WIDTH = 600;
 const SCREEN_HORIZONTAL_PADDING = spacing.xl * 2;
 const CARD_HORIZONTAL_PADDING = spacing.lg * 2;
-
-function formatDayLabel(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  if (!year || !month || !day) {
-    return iso;
-  }
-  return `${day}/${month}/${year}`;
-}
+const CARD_BORDER_WIDTH = 2;
 
 function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count > 1 ? plural : singular}`;
@@ -47,11 +41,16 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
 
   const cellSize = useMemo(() => {
     const available =
-      Math.min(width, MAX_GRID_WIDTH) - SCREEN_HORIZONTAL_PADDING - CARD_HORIZONTAL_PADDING;
+      Math.min(width, MAX_GRID_WIDTH) -
+      SCREEN_HORIZONTAL_PADDING -
+      CARD_HORIZONTAL_PADDING -
+      CARD_BORDER_WIDTH;
     const weekCount = summary.weeks.length;
     if (weekCount === 0) {
       return MIN_CELL_SIZE;
     }
+    // La ligne compte la colonne des jours plus une colonne par semaine,
+    // soit `weekCount` gouttières au total.
     const raw = Math.floor(
       (available - WEEKDAY_COLUMN_WIDTH - weekCount * CELL_GAP) / weekCount,
     );
@@ -83,14 +82,20 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
   const selectedLabel = selectedDay
     ? selectedDay.date === summary.endDate
       ? 'Aujourd’hui'
-      : formatDayLabel(selectedDay.date)
+      : formatFrenchDate(selectedDay.date)
     : '';
   const selectedBreakdown = selectedDay
-    ? `${pluralize(selectedDay.count, 'complétion', 'complétions')} (${pluralize(
-        selectedDay.habitCount,
-        'habitude',
-        'habitudes',
-      )}, ${pluralize(selectedDay.taskCount, 'tâche', 'tâches')})`
+    ? mode === 'all'
+      ? `${pluralize(selectedDay.count, 'complétion', 'complétions')} (${pluralize(
+          selectedDay.habitCount,
+          'habitude',
+          'habitudes',
+        )}, ${pluralize(selectedDay.taskCount, 'tâche', 'tâches')})`
+      : `${pluralize(selectedDay.count, 'complétion', 'complétions')} · ${
+          mode === 'habits'
+            ? pluralize(selectedDay.habitCount, 'habitude', 'habitudes')
+            : pluralize(selectedDay.taskCount, 'tâche', 'tâches')
+        }`
     : '';
   const periodSummary =
     summary.activeDays > 0
@@ -189,7 +194,7 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
                   <Pressable
                     key={day.date}
                     accessibilityRole="button"
-                    accessibilityLabel={`${formatDayLabel(day.date)} : ${pluralize(
+                    accessibilityLabel={`${formatFrenchDate(day.date)} : ${pluralize(
                       day.count,
                       'complétion',
                       'complétions',
@@ -272,7 +277,7 @@ const styles = StyleSheet.create({
   },
   segmentButton: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -315,7 +320,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   weekdayLabel: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '600',
   },
   weekColumn: {
