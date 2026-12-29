@@ -265,6 +265,18 @@ describe('comptage des complétions par jour', () => {
     });
     expect(findDay(summary, '2026-08-16')).toBeNull();
   });
+
+  test('inclut la complétion du premier jour de la période', () => {
+    const summary = computeHeatmap({
+      completions: habitDone('h-eau', '2026-08-17'),
+      today: TODAY,
+    });
+
+    expect(summary.startDate).toBe('2026-08-17');
+    expect(findDay(summary, '2026-08-17')).toMatchObject({ count: 1, level: 4 });
+    expect(summary.totalCompletions).toBe(1);
+    expect(summary.activeDays).toBe(1);
+  });
 });
 
 describe('intensité relative des cases', () => {

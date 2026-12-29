@@ -23,6 +23,14 @@ const MAX_GRID_WIDTH = 600;
 const SCREEN_HORIZONTAL_PADDING = spacing.xl * 2;
 const CARD_HORIZONTAL_PADDING = spacing.lg * 2;
 const CARD_BORDER_WIDTH = 2;
+const MONTH_LABEL_WIDTH = 46;
+const MONTH_LABEL_RIGHT_MARGIN_WEEKS = 4;
+
+const MODE_ACCESSIBILITY_LABELS: Record<HeatmapMode, string> = {
+  all: 'Afficher les habitudes et les tâches complétées',
+  habits: 'Afficher uniquement les habitudes complétées',
+  tasks: 'Afficher uniquement les tâches complétées',
+};
 
 function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count > 1 ? plural : singular}`;
@@ -118,7 +126,7 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
             <Pressable
               key={option}
               accessibilityRole="tab"
-              accessibilityLabel={`Afficher ${HEATMAP_MODE_LABELS[option].toLowerCase()}`}
+              accessibilityLabel={MODE_ACCESSIBILITY_LABELS[option]}
               accessibilityState={{ selected: active }}
               onPress={() => handleSelectMode(option)}
               style={({ pressed }) => [
@@ -145,21 +153,31 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
       <View style={styles.gridBlock}>
         <View style={styles.monthRow}>
           <View style={styles.weekdaySpacer} />
-          {summary.weeks.map((week) => (
-            <View
-              key={`month-${week.startDate}`}
-              style={[styles.monthCell, { width: cellSize }]}
-            >
-              {week.monthLabel ? (
-                <Text
-                  numberOfLines={1}
-                  style={[styles.monthLabel, { color: colors.textMuted }]}
-                >
-                  {week.monthLabel}
-                </Text>
-              ) : null}
-            </View>
-          ))}
+          {summary.weeks.map((week, index) => {
+            const remainingColumns = summary.weeks.length - 1 - index;
+            const alignRight = remainingColumns < MONTH_LABEL_RIGHT_MARGIN_WEEKS;
+            return (
+              <View
+                key={`month-${week.startDate}`}
+                style={[styles.monthCell, { width: cellSize }]}
+              >
+                {week.monthLabel ? (
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.monthLabel,
+                      {
+                        left: alignRight ? cellSize - MONTH_LABEL_WIDTH : 0,
+                        color: colors.textMuted,
+                      },
+                    ]}
+                  >
+                    {week.monthLabel}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
         </View>
 
         <View style={styles.gridRow}>
@@ -199,8 +217,9 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
                       'complétion',
                       'complétions',
                     )}`}
+                    accessibilityHint="Affiche le détail de ce jour"
                     accessibilityState={{ selected }}
-                    hitSlop={2}
+                    hitSlop={3}
                     onPress={() => handleSelectDay(day)}
                     style={({ pressed }) => [
                       styles.dayCell,
@@ -209,7 +228,11 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
                         height: cellSize,
                         backgroundColor: colors.heatmap[day.level],
                         borderWidth: selected || day.isToday ? 1.5 : 0,
-                        borderColor: selected ? colors.text : colors.border,
+                        borderColor: selected
+                          ? colors.text
+                          : day.isToday
+                            ? colors.primary
+                            : colors.border,
                         opacity: pressed ? 0.75 : 1,
                       },
                     ]}
@@ -222,7 +245,10 @@ export function ActivityHeatmap({ summary, mode, onModeChange }: ActivityHeatmap
       </View>
 
       <View style={[styles.selectedCard, { backgroundColor: colors.surfaceMuted }]}>
-        <Text style={[styles.selectedText, { color: colors.text }]}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.selectedText, { color: colors.text }]}
+        >
           {selectedLabel
             ? `${selectedLabel} — ${selectedBreakdown}`
             : 'Sélectionnez un jour pour voir le détail.'}
@@ -304,7 +330,7 @@ const styles = StyleSheet.create({
   monthLabel: {
     position: 'absolute',
     left: 0,
-    width: 46,
+    width: MONTH_LABEL_WIDTH,
     fontSize: 10,
     fontWeight: '600',
   },

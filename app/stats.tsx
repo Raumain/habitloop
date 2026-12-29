@@ -43,7 +43,6 @@ export default function StatsScreen() {
       return null;
     }
   });
-  const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('all');
   const [heatmap, setHeatmap] = useState<HeatmapSummary | null>(() => {
     try {
       return getHeatmapSummary({ mode: 'all' });
@@ -57,15 +56,15 @@ export default function StatsScreen() {
     try {
       setSummary(getGamificationSummary());
       setStreaks(getStreakSummary());
-      setHeatmap(getHeatmapSummary({ mode: heatmapMode }));
+      // Le mode actif est porté par la heatmap elle-même : on le conserve au rechargement.
+      setHeatmap((current) => getHeatmapSummary({ mode: current?.mode ?? 'all' }));
       setLoadError(null);
     } catch {
       setLoadError('Impossible de charger vos statistiques.');
     }
-  }, [heatmapMode]);
+  }, []);
 
   const changeHeatmapMode = useCallback((next: HeatmapMode) => {
-    setHeatmapMode(next);
     try {
       setHeatmap(getHeatmapSummary({ mode: next }));
       setLoadError(null);
@@ -204,7 +203,7 @@ export default function StatsScreen() {
 
           <ActivityHeatmap
             summary={heatmap}
-            mode={heatmapMode}
+            mode={heatmap.mode}
             onModeChange={changeHeatmapMode}
           />
 
