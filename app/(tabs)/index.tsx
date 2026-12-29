@@ -5,6 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { QuickAddSheet } from '@/components/quick-add-sheet';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { TodayItemCard } from '@/components/today-item-card';
 import { listCategories, type Category } from '@/modules/categories';
@@ -14,6 +15,7 @@ import {
   reconcileReminders,
   requestNotificationPermission,
 } from '@/modules/notifications';
+import { getQuickAddOption, type QuickAddKind } from '@/modules/quick-add';
 import { toLocalIsoDate } from '@/modules/tasks';
 import {
   countIncomplete,
@@ -38,6 +40,7 @@ export default function TodayScreen() {
   const [items, setItems] = useState<TodayItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>('task');
+  const [quickAddVisible, setQuickAddVisible] = useState(false);
   const [expandedCompleted, setExpandedCompleted] = useState<Record<string, boolean>>({});
   const [todayDate, setTodayDate] = useState(() => new Date());
   const [loaded, setLoaded] = useState(false);
@@ -197,6 +200,23 @@ export default function TodayScreen() {
     } else {
       router.push('/habit/new');
     }
+  };
+
+  const openQuickAdd = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setQuickAddVisible(true);
+  };
+
+  const closeQuickAdd = () => {
+    setQuickAddVisible(false);
+  };
+
+  const handleQuickAddSelect = (kind: QuickAddKind) => {
+    setQuickAddVisible(false);
+    const option = getQuickAddOption(kind);
+    // Active l'onglet correspondant pour que l'élément créé soit visible au retour.
+    setActiveTab(option.homeTab);
+    router.push(option.href);
   };
 
   const isTaskTab = activeTab === 'task';
@@ -483,6 +503,31 @@ export default function TodayScreen() {
           })}
         </ScrollView>
       ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Ajout rapide"
+        accessibilityHint="Choisir entre ajouter une tâche ou une habitude"
+        testID="quick-add-button"
+        hitSlop={8}
+        onPress={openQuickAdd}
+        style={({ pressed }) => [
+          styles.fab,
+          {
+            backgroundColor: colors.primary,
+            opacity: pressed ? 0.85 : 1,
+            transform: [{ scale: pressed ? 0.96 : 1 }],
+          },
+        ]}
+      >
+        <Text style={[styles.fabLabel, { color: colors.onPrimary }]}>+</Text>
+      </Pressable>
+
+      <QuickAddSheet
+        visible={quickAddVisible}
+        onClose={closeQuickAdd}
+        onSelect={handleQuickAddSelect}
+      />
     </SafeAreaView>
   );
 }
@@ -592,8 +637,29 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
+    paddingBottom: 96,
     gap: spacing.lg,
+  },
+  fab: {
+    position: 'absolute',
+    right: spacing.xl,
+    bottom: spacing.xl,
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+    shadowColor: '#000000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    zIndex: 10,
+  },
+  fabLabel: {
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: '600',
   },
   openFullButton: {
     alignSelf: 'flex-start',
