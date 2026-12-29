@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SwipeToDelete } from '@/components/swipe-to-delete';
 import { CRITICALITY_LABELS } from '@/modules/tasks/types';
 import {
   ITEM_CARD_HINT,
@@ -18,6 +19,7 @@ interface TodayItemCardProps {
   busy?: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  onDelete: () => void;
 }
 
 function badgeColors(
@@ -39,6 +41,7 @@ export function TodayItemCard({
   busy = false,
   onToggle,
   onEdit,
+  onDelete,
 }: TodayItemCardProps) {
   const { colors } = useTheme();
   const urgent = item.criticality === 'urgent';
@@ -67,74 +70,76 @@ export function TodayItemCard({
   };
 
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
-      accessibilityHint={ITEM_CARD_HINT}
-      accessibilityState={{ checked: item.completed, disabled: busy }}
-      accessibilityActions={buildItemCardAccessibilityActions(item.completed)}
-      onAccessibilityAction={(event) => {
-        const action = resolveItemCardAction(event.nativeEvent.actionName);
-        if (action === 'toggle') {
-          handleToggle();
-        } else if (action === 'edit') {
-          handleEdit();
-        }
-      }}
-      disabled={busy}
-      delayLongPress={450}
-      onPress={handleToggle}
-      onLongPress={handleEdit}
-      style={({ pressed }) => [
-        styles.card,
-        {
-          backgroundColor: urgent && !item.completed ? colors.dangerSoft : colors.surface,
-          borderColor: urgent ? colors.danger : colors.border,
-          borderWidth: urgent ? 2 : 1,
-          opacity: busy ? 0.5 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.statusDot,
+    <SwipeToDelete kind={item.kind} itemName={item.name} disabled={busy} onDelete={onDelete}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
+        accessibilityHint={ITEM_CARD_HINT}
+        accessibilityState={{ checked: item.completed, disabled: busy }}
+        accessibilityActions={buildItemCardAccessibilityActions(item.completed)}
+        onAccessibilityAction={(event) => {
+          const action = resolveItemCardAction(event.nativeEvent.actionName);
+          if (action === 'toggle') {
+            handleToggle();
+          } else if (action === 'edit') {
+            handleEdit();
+          }
+        }}
+        disabled={busy}
+        delayLongPress={450}
+        onPress={handleToggle}
+        onLongPress={handleEdit}
+        style={({ pressed }) => [
+          styles.card,
           {
-            borderColor: item.completed ? colors.primary : colors.border,
-            backgroundColor: item.completed ? colors.primary : colors.surface,
+            backgroundColor: urgent && !item.completed ? colors.dangerSoft : colors.surface,
+            borderColor: urgent ? colors.danger : colors.border,
+            borderWidth: urgent ? 2 : 1,
+            opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
           },
         ]}
       >
-        {item.completed ? (
-          <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
-        ) : null}
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.nameRow}>
-          <Text
-            numberOfLines={2}
-            style={[
-              styles.name,
-              {
-                color: item.completed ? colors.textMuted : colors.text,
-                textDecorationLine: item.completed ? 'line-through' : 'none',
-              },
-            ]}
-          >
-            {item.name}
-          </Text>
-          <View style={[styles.badge, { backgroundColor: badge.background }]}>
-            <Text style={[styles.badgeLabel, { color: badge.text }]}>
-              {CRITICALITY_LABELS[item.criticality]}
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.statusDot,
+            {
+              borderColor: item.completed ? colors.primary : colors.border,
+              backgroundColor: item.completed ? colors.primary : colors.surface,
+            },
+          ]}
+        >
+          {item.completed ? (
+            <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
+          ) : null}
         </View>
-        <Text numberOfLines={2} style={[styles.meta, { color: colors.textMuted }]}>
-          {metaParts.join(' · ')}
-        </Text>
-      </View>
-    </Pressable>
+
+        <View style={styles.content}>
+          <View style={styles.nameRow}>
+            <Text
+              numberOfLines={2}
+              style={[
+                styles.name,
+                {
+                  color: item.completed ? colors.textMuted : colors.text,
+                  textDecorationLine: item.completed ? 'line-through' : 'none',
+                },
+              ]}
+            >
+              {item.name}
+            </Text>
+            <View style={[styles.badge, { backgroundColor: badge.background }]}>
+              <Text style={[styles.badgeLabel, { color: badge.text }]}>
+                {CRITICALITY_LABELS[item.criticality]}
+              </Text>
+            </View>
+          </View>
+          <Text numberOfLines={2} style={[styles.meta, { color: colors.textMuted }]}>
+            {metaParts.join(' · ')}
+          </Text>
+        </View>
+      </Pressable>
+    </SwipeToDelete>
   );
 }
 

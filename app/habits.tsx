@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { HabitCard } from '@/components/habit-card';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { buildDeleteErrorMessage, deleteItemWithUndo } from '@/modules/deletion';
 import { listHabits, type Habit } from '@/modules/habits';
 import { listCompletedHabitIds, toggleTodayItemCompleted } from '@/modules/today';
 import { useUndoStore } from '@/store/undo-store';
@@ -88,6 +89,18 @@ export default function HabitListScreen() {
     }
   };
 
+  const handleDelete = (habit: Habit) => {
+    setActionError(null);
+    try {
+      deleteItemWithUndo('habit', habit.id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      reload();
+    } catch {
+      setActionError(buildDeleteErrorMessage('habit'));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -165,6 +178,7 @@ export default function HabitListScreen() {
               busy={pendingId === item.id}
               onToggle={() => handleToggle(item)}
               onEdit={() => openEdit(item)}
+              onDelete={() => handleDelete(item)}
             />
           )}
         />
