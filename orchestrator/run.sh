@@ -144,10 +144,11 @@ discover_stories() {
   shopt -u nullglob
   [ "${#files[@]}" -gt 0 ] || die "aucune story trouvée dans $STORIES_DIR"
 
-  local file slug rel order status title deps_json dep_slug key val
+  local file slug rel file_hash order status title deps_json dep_slug key val
   for file in "${files[@]}"; do
     slug="$(basename "$file" .md)"
     rel="${file#"$ROOT"/}"
+    file_hash="$(git -C "$ROOT" hash-object "$file" 2>/dev/null || echo "")"
     order="0"; status=""; title=""; deps_json="[]"
     while IFS=$'\t' read -r key val; do
       case "$key" in
@@ -215,8 +216,9 @@ discover_stories() {
       }
     ' "$file")
     [[ "$order" =~ ^[0-9]+$ ]] || order=0
-    jq -nc --arg id "$slug" --argjson order "$order" --arg title "$title" --arg file "$rel" --argjson deps "$deps_json" \
-      '{id: $id, order: $order, title: $title, file: $file, depends_on: $deps}' >> "$list"
+    jq -nc --arg id "$slug" --argjson order "$order" --arg title "$title" --arg file "$rel" \
+      --arg hash "$file_hash" --argjson deps "$deps_json" \
+      '{id: $id, order: $order, title: $title, file: $file, file_hash: $hash, depends_on: $deps}' >> "$list"
   done
   jq -s 'sort_by(.order, .id)' "$list" > "$out"
   rm -f "$list"
@@ -235,7 +237,7 @@ merge_state() {
           model: $model, agent: $agent, max_attempts: $max_attempts, current_story: null
         },
         stories: ($disc[0] | map({
-          id, order, title, file, status: "pending", depends_on,
+          id, order, title, file, file_hash, status: "pending", depends_on,
           attempts: 0, started_at: null, finished_at: null, duration_seconds: null,
           branch: null, session_id: null, pr_url: null, commit: null, last_error: null, history: []
         }))
@@ -253,16 +255,33 @@ merge_state() {
           ([ .stories[]? as $s |
              ($d | map(select(.id == $s.id)) | .[0]) as $m |
              if $m == null then $s
-             else $s + {
-               order: $m.order, title: $m.title, file: $m.file, depends_on: $m.depends_on,
-               status: (if ($s.status == "running" or $s.status == "retrying") then "failed" else $s.status end),
-               last_error: (if ($s.status == "running" or $s.status == "retrying") then "interrompu (run précédent)" else ($s.last_error // null) end),
-               finished_at: (if ($s.status == "running" or $s.status == "retrying") then $now else ($s.finished_at // null) end)
-             } end ])
+             else
+               (($s.file_hash != null) and ($s.file_hash != $m.file_hash)) as $changed |
+               (($s.status == "running") or ($s.status == "retrying")) as $interrupted |
+               ($changed and ($s.status == "done")) as $rework |
+               $s + {
+                 order: $m.order, title: $m.title, file: $m.file, file_hash: $m.file_hash,
+                 depends_on: $m.depends_on,
+                 status: (if $rework then "pending"
+                          elif $interrupted then "failed"
+                          else $s.status end),
+                 last_error: (if $rework then "story modifiée depuis la dernière exécution"
+                              elif $interrupted then "interrompu (run précédent)"
+                              else ($s.last_error // null) end),
+                 started_at: (if $rework then null else ($s.started_at // null) end),
+                 finished_at: (if $rework then null
+                               elif $interrupted then $now
+                               else ($s.finished_at // null) end),
+                 duration_seconds: (if $rework then null else ($s.duration_seconds // null) end),
+                 branch: (if $rework then null else ($s.branch // null) end),
+                 session_id: (if $rework then null else ($s.session_id // null) end),
+                 pr_url: (if $rework then null else ($s.pr_url // null) end),
+                 commit: (if $rework then null else ($s.commit // null) end)
+               } end ])
           +
           ([ $d[] as $m |
              select(([.stories[]?.id] | index($m.id)) == null) |
-             {id: $m.id, order: $m.order, title: $m.title, file: $m.file,
+             {id: $m.id, order: $m.order, title: $m.title, file: $m.file, file_hash: $m.file_hash,
               status: "pending", depends_on: $m.depends_on,
               attempts: 0, started_at: null, finished_at: null, duration_seconds: null,
               branch: null, session_id: null, pr_url: null, commit: null, last_error: null, history: []} ])

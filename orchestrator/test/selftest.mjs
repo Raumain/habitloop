@@ -105,7 +105,7 @@ if [ -n "$fail_slug" ] && [ "$fail_slug" = "$slug" ]; then
   echo "stub: échec permanent simulé pour $slug" >&2
   exit 1
 fi
-echo "implémentation $slug" > "generated/$slug.txt"
+echo "implémentation $slug (call $count)" > "generated/$slug.txt"
 emit_jsonl
 git add generated
 git -c user.name=Stub -c user.email=stub@example.com commit -m "feat($slug): implémentation stub" >/dev/null
@@ -138,7 +138,7 @@ function callsCount(callsFile) {
   return fs.readFileSync(callsFile, 'utf8').split('\n').filter(Boolean).length;
 }
 
-async function testDashboard(repo) {
+async function testDashboard(repo, expectedStories) {
   console.log('Dashboard');
   const port = 40000 + Math.floor(Math.random() * 15000);
   const state = readState(repo);
@@ -177,7 +177,7 @@ async function testDashboard(repo) {
     const stateRes = await fetch(`${base}/api/state`);
     const stateJson = await stateRes.json();
     check(stateRes.status === 200, 'GET /api/state → 200');
-    check(Array.isArray(stateJson.stories) && stateJson.stories.length === 10, 'GET /api/state contient 10 stories');
+    check(Array.isArray(stateJson.stories) && stateJson.stories.length === expectedStories, `GET /api/state contient ${expectedStories} stories`);
     check(typeof stateJson.server_time === 'string', 'GET /api/state contient server_time');
 
     const logRes = await fetch(`${base}/api/log?name=${encodeURIComponent(firstLog)}&tail=200000`);
@@ -223,12 +223,13 @@ async function scenario1(tempBase) {
     STUB_FAIL_SLUG: '',
   };
 
+  const initialCount = fs.readdirSync(path.join(repo, 'aidd_docs', 'backlog', 'stories')).filter((f) => f.endsWith('.md')).length;
   const res = runOrchestrator(repo, env);
   check(res.status === 0, `run 1 exit 0 (code=${res.status})${res.status === 0 ? '' : `\nstdout: ${res.stdout}\nstderr: ${res.stderr}`}`);
 
   const state = readState(repo);
-  check(state.stories.length === 10, 'state contient 10 stories');
-  check(state.stories.every((s) => s.status === 'done'), 'les 10 stories sont done');
+  check(state.stories.length === initialCount, `state contient ${initialCount} stories`);
+  check(state.stories.every((s) => s.status === 'done'), `les ${initialCount} stories sont done`);
   check(state.run.status === 'completed', 'run.status === completed');
 
   const cat = storyById(state, 'gerer-ses-categories');
@@ -263,7 +264,7 @@ async function scenario1(tempBase) {
 
   const logOneline = runGit(['log', '--oneline', 'main'], repo);
   check(logOneline.includes('implémentation stub'), 'git log/main contient les commits des stories');
-  check((logOneline.match(/Merge story \d\d/g) || []).length === 10, 'git log/main contient 10 merges de story');
+  check((logOneline.match(/Merge story \d\d/g) || []).length === initialCount, `git log/main contient ${initialCount} merges de story`);
   check(fs.existsSync(path.join(repo, 'generated', 'gerer-ses-categories.txt')), 'fichier généré présent sur main');
   const remoteLog = runGit(['log', '--oneline', 'main'], path.join(tempBase, 'remote.git'));
   check(remoteLog.includes('implémentation stub'), 'le remote a reçu les commits de main');
@@ -280,7 +281,27 @@ async function scenario1(tempBase) {
   check(state2.stories.every((s) => s.status === 'done'), 'les stories restent done après relance');
   check(state2.run.status === 'completed', 'run.status === completed après relance');
 
-  return repo;
+  // Story modifiée + nouvelle story : elles doivent être prises en compte au run suivant.
+  const modifiedStory = path.join(repo, 'aidd_docs', 'backlog', 'stories', 'gerer-ses-categories.md');
+  fs.appendFileSync(modifiedStory, '\n<!-- story modifiée pour le selftest -->\n');
+  fs.writeFileSync(path.join(repo, 'aidd_docs', 'backlog', 'stories', 'story-selftest-ajoutee.md'),
+    '---\ntype: story\nstatus: ready\ndepends_on: []\norder: 99\n---\n\n# Story: Story selftest ajoutée\n\nAcceptance minimale.\n');
+  runGit(['add', '-A'], repo);
+  runGit(['commit', '-m', 'docs: modifier une story et en ajouter une'], repo);
+  const callsBefore3 = callsCount(callsFile);
+  const res3 = runOrchestrator(repo, env);
+  check(res3.status === 0, `run 3 exit 0 (code=${res3.status})`);
+  const callsAfter3 = callsCount(callsFile);
+  check(callsAfter3 === callsBefore3 + 2, `story modifiée + nouvelle story relancées (${callsBefore3} → ${callsAfter3})`);
+  const state3 = readState(repo);
+  check(state3.stories.length === initialCount + 1, 'la nouvelle story est découverte');
+  check(state3.stories.every((s) => s.status === 'done'), 'toutes les stories sont done après reprise des modifications');
+  const reworked = storyById(state3, 'gerer-ses-categories');
+  check(reworked && reworked.history.length === 3, 'la story modifiée a été réexécutée');
+  const added = storyById(state3, 'story-selftest-ajoutee');
+  check(added && added.status === 'done', 'la nouvelle story a été exécutée');
+
+  return { repo, storyCount: initialCount + 1 };
 }
 
 function scenario2(tempBase) {
@@ -314,15 +335,12 @@ function scenario2(tempBase) {
   check(s2 && s2.status === 'done', 'story 2 done');
   check(s3 && s3.status === 'done', 'story 3 done');
 
-  const blockedIds = [
-    'suivre-sa-journee',
-    'recevoir-des-rappels-locaux',
-    'consulter-son-calendrier',
-    'gagner-de-l-xp-et-monter-de-niveau',
-    'suivre-ses-series',
-    'visualiser-sa-heatmap-d-activite',
-    'exporter-ses-donnees-en-json',
-  ];
+  const settledIds = new Set([
+    'planifier-une-habitude-recurrente',
+    'gerer-ses-categories',
+    'ajouter-une-tache-ponctuelle-categorisee',
+  ]);
+  const blockedIds = state.stories.filter((s) => !settledIds.has(s.id)).map((s) => s.id);
   for (const id of blockedIds) {
     const s = storyById(state, id);
     check(s && s.status === 'blocked', `story ${id} blocked`);
@@ -349,9 +367,9 @@ async function main() {
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'habitloop-selftest-2-'));
   tempDirs.push(dir1, dir2);
 
-  const repo1 = await scenario1(dir1);
+  const { repo: repo1, storyCount } = await scenario1(dir1);
   scenario2(dir2);
-  await testDashboard(repo1);
+  await testDashboard(repo1, storyCount);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} assertion(s) en échec :`);
