@@ -1,8 +1,9 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { getSetting, setSetting } from '@/db/repositories/settings';
 import { useThemeStore, type ThemePreference } from '@/store/theme-store';
+import { resolveThemeMode } from './navigation';
 import { palettes, type ThemeColors, type ThemeMode } from './tokens';
 
 export const THEME_SETTING_KEY = 'theme_preference';
@@ -11,21 +12,26 @@ function isThemePreference(value: string | null): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
-export function ThemeHydrator() {
-  const setPreference = useThemeStore((state) => state.setPreference);
+let themePreferenceHydrated = false;
 
-  useEffect(() => {
-    try {
-      const stored = getSetting(THEME_SETTING_KEY);
-      if (isThemePreference(stored)) {
-        setPreference(stored);
-      }
-    } catch {
-      // Le thème par défaut (système) reste appliqué si la préférence est illisible.
+/**
+ * Lit la préférence de thème stockée de façon synchrone au chargement du module,
+ * avant le premier rendu de la navigation, afin que le fond et les transitions
+ * utilisent la bonne palette dès la première image (sans flash du thème système).
+ */
+export function hydrateThemePreference(): void {
+  if (themePreferenceHydrated) {
+    return;
+  }
+  try {
+    const stored = getSetting(THEME_SETTING_KEY);
+    if (isThemePreference(stored)) {
+      useThemeStore.getState().setPreference(stored);
     }
-  }, [setPreference]);
-
-  return null;
+    themePreferenceHydrated = true;
+  } catch {
+    // Le thème par défaut (système) reste appliqué si la préférence est illisible.
+  }
 }
 
 export interface ThemeContextValue {
@@ -39,8 +45,7 @@ export function useTheme(): ThemeContextValue {
   const preference = useThemeStore((state) => state.preference);
   const setPreference = useThemeStore((state) => state.setPreference);
 
-  const systemMode: ThemeMode = systemScheme === 'dark' ? 'dark' : 'light';
-  const mode: ThemeMode = preference === 'system' ? systemMode : preference;
+  const mode = resolveThemeMode(preference, systemScheme);
 
   const toggleTheme = useCallback(() => {
     const next: ThemeMode = mode === 'dark' ? 'light' : 'dark';

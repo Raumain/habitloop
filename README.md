@@ -40,7 +40,7 @@ npx expo export --platform android --output-dir dist
 - `src/modules/today/` — composition et tri de la liste du jour (habitudes dues et tâches à échéance) et bascule de complétion persistée
 - `src/modules/streaks/` — calcul local des séries (série globale de journées complètes et série par habitude sans manquement) à partir de l’historique `habits`, `tasks` et `completions`
 - `src/modules/stats/` — calcul local de la heatmap d’activité (une case par jour, du lundi au dimanche, sur les dernières semaines) à partir des complétions enregistrées, filtrable sur les habitudes et les tâches
-- `src/theme/` — tokens clair/sombre et préférence de thème persistée
+- `src/theme/` — tokens clair/sombre, préférence de thème persistée et thème de navigation aligné sur la palette
 - `src/components/` — primitives d’interface (boutons avec retour haptique, champs, cartes, bascule de thème)
 - `drizzle/` — migrations SQL générées et `migrations.js` consommé par `useMigrations`
 
@@ -125,4 +125,13 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Par défaut la heatmap compte les habitudes et les tâches complétées ; un sélecteur permet de basculer sur les habitudes seules ou les tâches seules. Le jour courant est mis en évidence et un appui sur une case affiche le détail du jour (nombre de complétions, habitudes et tâches) avec retour haptique.
 - Les complétions des habitudes et tâches supprimées restent comptées (leur historique est conservé dans la table `completions`), et le calcul est dédoublonné par occurrence et par jour. Les complétions sont relues à chaque affichage de l’écran : cocher ou décocher une entrée met la heatmap à jour immédiatement.
 - Données lues uniquement depuis SQLite local (`completions`), aucune requête réseau : la heatmap fonctionne hors ligne. Palette dédiée en thème clair et en thème sombre.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #12 — Supprimer le flash blanc des transitions
+
+- Thème React Navigation (`ThemeProvider`, `DefaultTheme`/`DarkTheme`) aligné sur la palette de l’application (`src/theme/navigation.ts`) : `background` et `card` reprennent le fond clair ou sombre au lieu du blanc/gris par défaut du thème clair de React Navigation.
+- Pile native et onglets configurés avec ce fond thémé (`contentStyle` de toutes les routes, `sceneStyle` des onglets), y compris pendant les retours système et in-app.
+- Fond de la vue racine Android mis à jour avec `expo-system-ui` (`SystemUI.setBackgroundColorAsync`) à chaque changement de thème, avant de masquer le splash screen ; `backgroundColor` global déclaré dans `app.json` pour la fenêtre Android.
+- Préférence de thème hydratée de façon synchrone après les migrations, avant le premier rendu de la navigation, afin d’éviter un flash du thème système au démarrage.
+- Aucune requête réseau ajoutée ; les transitions existantes (`slide_from_right`) restent actives et fluides hors ligne.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

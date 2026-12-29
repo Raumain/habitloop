@@ -3,6 +3,7 @@
     "name": "HabitLoop",
     "slug": "habitloop",
     "version": "1.0.0",
+    "backgroundColor": "#F5F7FA",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "habitloop",
