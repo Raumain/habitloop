@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 
 import { db } from '../client';
 import { tasks, type NewTaskRow, type TaskRow } from '../schema';
@@ -19,6 +19,19 @@ export function listTaskRowsByDueDate(dueDate: string, database: Database = db):
     .from(tasks)
     .where(eq(tasks.dueDate, dueDate))
     .orderBy(asc(tasks.createdAt), asc(tasks.name))
+    .all();
+}
+
+export function listTaskRowsBetween(
+  startDate: string,
+  endDate: string,
+  database: Database = db,
+): TaskRow[] {
+  return database
+    .select()
+    .from(tasks)
+    .where(and(gte(tasks.dueDate, startDate), lte(tasks.dueDate, endDate)))
+    .orderBy(asc(tasks.dueDate), asc(tasks.createdAt), asc(tasks.name))
     .all();
 }
 

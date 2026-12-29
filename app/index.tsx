@@ -205,6 +205,21 @@ export default function TodayScreen() {
         <View style={styles.navRow}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Consulter le calendrier"
+            onPress={() => router.push('/calendar')}
+            style={({ pressed }) => [
+              styles.navButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.navLabel, { color: colors.text }]}>Calendrier</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Gérer les habitudes"
             onPress={() => router.push('/habits')}
             style={({ pressed }) => [
