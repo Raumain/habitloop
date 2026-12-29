@@ -41,6 +41,18 @@ export function updateHabitRow(
   return row ?? null;
 }
 
+export function clearHabitCategory(
+  categoryId: string,
+  updatedAt: number,
+  database: Database = db,
+): void {
+  database
+    .update(habits)
+    .set({ categoryId: null, updatedAt })
+    .where(eq(habits.categoryId, categoryId))
+    .run();
+}
+
 export function softDeleteHabitRow(id: string, deletedAt: number, database: Database = db): HabitRow | null {
   const row = database
     .update(habits)

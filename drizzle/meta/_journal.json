@@ -8,6 +8,13 @@
       "when": 1798551732643,
       "tag": "0000_mixed_jubilee",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798552245139,
+      "tag": "0001_categories",
+      "breakpoints": true
     }
   ]
 }
