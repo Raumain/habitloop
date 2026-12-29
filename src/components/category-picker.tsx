@@ -30,7 +30,7 @@ export function CategoryPicker({ categories, value, onChange, error }: CategoryP
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: colors.text }]}>Catégorie</Text>
-      <View style={styles.chips}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Catégorie" style={styles.chips}>
         {options.map((option) => {
           const selected = option.id === value;
           return (

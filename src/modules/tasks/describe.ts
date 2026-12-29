@@ -20,10 +20,3 @@ export function describeTaskDueDate(iso: string, today: string = todayIsoDate())
 export function describeCriticality(criticality: TaskCriticality): string {
   return CRITICALITY_LABELS[criticality] ?? CRITICALITY_LABELS.normal;
 }
-
-export function describeTaskSummary(
-  task: { dueDate: string; criticality: TaskCriticality },
-  today: string = todayIsoDate(),
-): string {
-  return `Échéance : ${describeTaskDueDate(task.dueDate, today)} · ${describeCriticality(task.criticality)}`;
-}

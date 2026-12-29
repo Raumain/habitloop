@@ -93,6 +93,7 @@ export default function TaskFormScreen() {
   );
   const [saving, setSaving] = useState(false);
   const notFound = initial.status === 'missing';
+  const loadFailed = initial.status === 'error';
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -199,11 +200,15 @@ export default function TaskFormScreen() {
         <ThemeToggle />
       </View>
 
-      {notFound ? (
+      {notFound || loadFailed ? (
         <View style={styles.centered}>
-          <Text style={[styles.notFoundTitle, { color: colors.text }]}>Tâche introuvable</Text>
+          <Text style={[styles.notFoundTitle, { color: colors.text }]}>
+            {loadFailed ? 'Impossible de charger la tâche' : 'Tâche introuvable'}
+          </Text>
           <Text style={[styles.notFoundDetail, { color: colors.textMuted }]}>
-            Cette tâche n’existe plus ou a été supprimée.
+            {loadFailed
+              ? 'Une erreur est survenue lors de la lecture des données locales. Réessayez depuis la liste.'
+              : 'Cette tâche n’existe plus ou a été supprimée.'}
           </Text>
           <Button title="Retour aux tâches" onPress={goBack} />
         </View>

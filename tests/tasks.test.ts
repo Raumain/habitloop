@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { SYSTEM_CATEGORY_ID, SYSTEM_CATEGORY_NAME } from '../src/modules/categories/types';
-import { describeCriticality, describeTaskDueDate, describeTaskSummary } from '../src/modules/tasks/describe';
+import { describeCriticality, describeTaskDueDate } from '../src/modules/tasks/describe';
 import type { TaskDraft } from '../src/modules/tasks/types';
 import {
   formatDateInput,
@@ -183,12 +183,6 @@ describe('descriptions françaises des tâches', () => {
     expect(describeCriticality('normal')).toBe('Normal');
     expect(describeCriticality('important')).toBe('Important');
     expect(describeCriticality('urgent')).toBe('Urgent');
-  });
-
-  test('compose le résumé', () => {
-    expect(
-      describeTaskSummary({ dueDate: '2026-12-30', criticality: 'urgent' }, '2026-12-29'),
-    ).toBe('Échéance : Demain · Urgent');
   });
 
   test('le nom de la catégorie système reste canonique', () => {

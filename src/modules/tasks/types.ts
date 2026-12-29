@@ -16,7 +16,7 @@ export interface TaskInput {
 
 export interface TaskDraft {
   name: string;
-  dueDate: string; // date locale au format AAAA-MM-JJ (ou JJ/MM/AAAA côté formulaire via parseDateInput)
+  dueDate: string; // date locale au format AAAA-MM-JJ (le formulaire convertit la saisie JJ/MM/AAAA via frenchDateToIso)
   criticality: TaskCriticality;
   categoryId: string | null;
 }
