@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -65,6 +65,14 @@ export default function HabitFormScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const habitId = typeof params.id === 'string' ? params.id : '';
   const isNew = habitId === 'new';
+  const cancelledRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      cancelledRef.current = true;
+    },
+    [],
+  );
 
   const [initial] = useState<InitialHabitState>(() => {
     if (isNew) {
@@ -108,6 +116,7 @@ export default function HabitFormScreen() {
   const notFound = initial.status === 'missing';
 
   const goBack = () => {
+    cancelledRef.current = true;
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -178,6 +187,9 @@ export default function HabitFormScreen() {
             setPermissionError(NOTIFICATION_PERMISSION_DENIED_HINT);
           }
         }
+        if (cancelledRef.current) {
+          return;
+        }
         if (isNew) {
           createHabit(draft);
         } else {
@@ -223,11 +235,17 @@ export default function HabitFormScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Retour"
+          accessibilityState={{ disabled: saving }}
+          disabled={saving}
           hitSlop={8}
           onPress={goBack}
           style={({ pressed }) => [
             styles.backButton,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+              opacity: pressed || saving ? 0.5 : 1,
+            },
           ]}
         >
           <Text style={[styles.backIcon, { color: colors.text }]}>‹</Text>
@@ -374,6 +392,7 @@ export default function HabitFormScreen() {
                 title="Annuler"
                 variant="secondary"
                 onPress={goBack}
+                disabled={saving}
                 style={styles.cancelButton}
               />
             ) : null}

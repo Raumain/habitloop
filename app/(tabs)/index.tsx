@@ -195,11 +195,7 @@ export default function TodayScreen() {
   };
 
   const openCreateScreen = () => {
-    if (activeTab === 'task') {
-      router.push('/task/new');
-    } else {
-      router.push('/habit/new');
-    }
+    router.push(getQuickAddOption(activeTab).href);
   };
 
   const openQuickAdd = () => {
