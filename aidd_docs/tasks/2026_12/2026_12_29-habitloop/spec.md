@@ -12,7 +12,12 @@ Permettre à un utilisateur unique de suivre ses habitudes récurrentes et ses t
 - Interface entièrement en français, avec thème clair ou thème sombre choisi par l'utilisateur.
 - Aucune catégorie utilisateur n'est prédéfinie ; une catégorie système « Non catégorisé » recueille les entrées sans catégorie et celles dont la catégorie a été supprimée, et ne peut être ni renommée ni supprimée.
 - Deux catégories ne peuvent pas porter le même nom.
-- Trois niveaux de criticité ordonnés « normal » < « important » < « urgent » ; la liste du jour est triée du plus urgent au moins urgent et chaque niveau est mis en évidence visuellement.
+- Trois niveaux de criticité ordonnés « normal » < « important » < « urgent » ; dans chaque catégorie de l'accueil, les éléments sont triés du plus urgent au moins urgent et chaque niveau est mis en évidence visuellement.
+- La navigation principale repose sur une navbar fixe en bas de l'écran composée d'exactement trois onglets : Accueil, Calendrier et Stats ; l'onglet actif est visible, les Réglages restent accessibles depuis l'en-tête de l'accueil et aucune barre de navigation n'est affichée en haut de l'accueil. Les écrans complets Habitudes et Tâches restent accessibles depuis les onglets correspondants de l'accueil.
+- Aucun flash blanc ni page blanche clignotante n'apparaît lors d'un retour ou d'une transition, en thème clair comme en thème sombre, pour toutes les navigations.
+- L'accueil présente deux onglets séparés « Tâches » et « Habitudes » ; chaque onglet affiche un badge comptant les éléments incomplets en retard ou dus aujourd'hui (habitudes planifiées aujourd'hui, tâches dues aujourd'hui ou en retard). Les éléments sont groupés par catégorie, les catégories vides sont masquées et la catégorie système « Non catégorisé » apparaît en dernier. Les éléments terminés sont repliés en bas de chaque catégorie, barrés, et ne sont pas comptés dans le badge.
+- Sur l'accueil, l'écran Tâches et l'écran Habitudes, un tap n'importe où sur la carte complète l'élément (retour visuel et haptique immédiat) et un re-tap le décoche ; un appui long ouvre l'édition de l'élément sans le compléter. L'action Modifier reste accessible aux lecteurs d'écran via une action d'accessibilité dédiée.
+- Un bouton d'ajout rapide sur l'accueil propose le choix Tâche ou Habitude puis ouvre le formulaire complet existant de création ; après enregistrement, l'application revient à l'accueil avec l'élément visible, et une annulation n'entraîne aucune création.
 - Une habitude se planifie selon une seule des trois récurrences : quotidienne, jours choisis de la semaine (au moins un jour sélectionné) ou mensuelle (si le jour choisi n'existe pas dans le mois, l'occurrence tombe le dernier jour du mois), avec en plus une planification à heure fixe ou sur la journée.
 - La planification d'une tâche ponctuelle à une date passée est impossible.
 - Chaque habitude complétée rapporte 10 XP et chaque tâche complétée rapporte 5 XP ; pour atteindre le niveau n (n ≥ 2), l'XP cumulé requis est de 100 × (n−1), le niveau 1 étant à 0 XP.
@@ -44,8 +49,13 @@ Permettre à un utilisateur unique de suivre ses habitudes récurrentes et ses t
 ## Done-when
 
 - Créer, modifier et supprimer une habitude ou une tâche est possible, et les données sont conservées après fermeture et redémarrage de l'application.
-- La liste « Aujourd'hui » affiche les habitudes et tâches dues, triées urgent puis important puis normal, avec les éléments urgents mis en évidence, et permet de cocher une entrée en un geste.
-- Cocher ou décocher une entrée met immédiatement à jour la liste du jour, le calendrier, la heatmap, les statistiques, l'XP et les streaks, sans action manuelle supplémentaire.
+- L'accueil présente deux onglets séparés « Tâches » et « Habitudes », chacun avec un badge du nombre d'éléments incomplets en retard ou dus aujourd'hui (habitudes planifiées aujourd'hui, tâches dues aujourd'hui ou en retard) ; les éléments sont groupés par catégorie, les catégories vides sont masquées, la catégorie système « Non catégorisé » apparaît en dernier et les éléments de chaque catégorie sont triés urgent puis important puis normal, avec les éléments urgents mis en évidence.
+- Dans chaque catégorie de l'accueil, les éléments terminés apparaissent dans une section repliée en bas, barrés, et ne sont pas comptés dans le badge.
+- Un tap n'importe où sur la carte d'un élément, depuis l'accueil, l'écran Tâches et l'écran Habitudes, complète l'élément avec un retour visuel et haptique immédiat, un re-tap le décoche, et un appui long ouvre l'édition sans le compléter ; l'action Modifier reste disponible pour les lecteurs d'écran via une action d'accessibilité dédiée.
+- Un bouton d'ajout rapide sur l'accueil propose le choix Tâche ou Habitude puis ouvre le formulaire complet existant de création ; après enregistrement, l'application revient à l'accueil avec l'élément visible, et une annulation n'entraîne aucune création.
+- La navbar fixe en bas de l'écran comporte exactement trois onglets (Accueil, Calendrier, Stats), l'onglet actif est visible, les Réglages restent accessibles depuis l'en-tête de l'accueil et les écrans complets Habitudes et Tâches restent accessibles depuis les onglets correspondants de l'accueil.
+- Aucun flash blanc ni page blanche clignotante n'apparaît lors d'un retour ou d'une transition, en thème clair comme en thème sombre, pour toutes les navigations.
+- Cocher ou décocher une entrée met immédiatement à jour l'accueil, le calendrier, la heatmap, les statistiques, l'XP et les streaks, sans action manuelle supplémentaire.
 - Les vues calendaires jour, semaine et mois affichent correctement les entrées planifiées, complétées et manquées.
 - La heatmap affiche par défaut le nombre d'habitudes et de tâches marquées comme complétées pour chaque jour ; l'utilisateur peut basculer pour n'afficher que les habitudes ou que les tâches.
 - Les statistiques affichent le niveau, l'XP, la streak globale et la streak par habitude, cohérents avec l'historique de complétion.
@@ -70,5 +80,5 @@ None
 
 - PRD source : `aidd_docs/tasks/2026_12/2026_12_29-habitloop-prd.md`
 - Rapport de zones d'ombre (aucun écart) : `aidd_docs/tasks/2026_12/2026_12_29-habitloop-prd-shadow-report.md`
-- Backlog (10 stories) : `aidd_docs/backlog/stories/`
+- Backlog (14 stories) : `aidd_docs/backlog/stories/`
 - Document de cadrage : `aidd_docs/INSTALL.md`
