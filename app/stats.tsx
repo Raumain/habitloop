@@ -18,7 +18,13 @@ import { useTheme } from '@/theme/theme-provider';
 export default function StatsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [summary, setSummary] = useState<GamificationSummary | null>(null);
+  const [summary, setSummary] = useState<GamificationSummary | null>(() => {
+    try {
+      return getGamificationSummary();
+    } catch {
+      return null;
+    }
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
@@ -74,7 +80,7 @@ export default function StatsScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
-            Stats
+            Statistiques
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted }]}>
             Votre progression

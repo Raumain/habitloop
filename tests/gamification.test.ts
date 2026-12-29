@@ -35,6 +35,8 @@ describe('règles d’XP', () => {
     expect(xpThresholdForLevel(4)).toBe(300);
     expect(xpThresholdForLevel(5)).toBe(400);
     expect(xpThresholdForLevel(0)).toBe(0);
+    expect(() => xpThresholdForLevel(Number.NaN)).toThrow(RangeError);
+    expect(() => xpThresholdForLevel(Number.POSITIVE_INFINITY)).toThrow(RangeError);
   });
 
   test('déduit le niveau de l’XP cumulée', () => {
@@ -83,6 +85,21 @@ describe('calcul de l’XP cumulée', () => {
 });
 
 describe('résumé de progression', () => {
+  test('démarre au niveau 1 sans complétion', () => {
+    expect(computeGamificationSummary([])).toEqual({
+      habitCompletions: 0,
+      taskCompletions: 0,
+      totalXp: 0,
+      level: 1,
+      currentLevelThreshold: 0,
+      nextLevelThreshold: 100,
+      xpIntoLevel: 0,
+      xpForNextLevel: 100,
+      xpRemainingForNextLevel: 100,
+      progress: 0,
+    });
+  });
+
   test('reste niveau 1 en dessous de 100 XP', () => {
     const summary = computeGamificationSummary([
       habitCompletion('h1'),

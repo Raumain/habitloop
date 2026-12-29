@@ -394,19 +394,21 @@ const styles = StyleSheet.create({
   },
   navRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   navButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     minHeight: 40,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   navLabel: {
-    fontSize: typography.tiny,
+    fontSize: typography.small,
     fontWeight: '700',
   },
   progressCard: {

@@ -94,13 +94,3 @@ export function deleteCompletionRow(
   return row ?? null;
 }
 
-export function deleteCompletionRowsByItem(
-  itemType: CompletionRow['itemType'],
-  itemId: string,
-  database: Database = db,
-): void {
-  database
-    .delete(completions)
-    .where(and(eq(completions.itemType, itemType), eq(completions.itemId, itemId)))
-    .run();
-}

@@ -60,18 +60,22 @@ export function countUniqueCompletions(
   return { habitCompletions, taskCompletions };
 }
 
+function totalXpFromCounts(counts: XpCounts): number {
+  return (
+    counts.habitCompletions * xpForCompletion('habit') +
+    counts.taskCompletions * xpForCompletion('task')
+  );
+}
+
 export function computeTotalXp(completions: readonly XpCompletionSource[]): number {
-  const { habitCompletions, taskCompletions } = countUniqueCompletions(completions);
-  return habitCompletions * HABIT_COMPLETION_XP + taskCompletions * TASK_COMPLETION_XP;
+  return totalXpFromCounts(countUniqueCompletions(completions));
 }
 
 export function computeGamificationSummary(
   completions: readonly XpCompletionSource[],
 ): GamificationSummary {
   const counts = countUniqueCompletions(completions);
-  const totalXp =
-    counts.habitCompletions * HABIT_COMPLETION_XP +
-    counts.taskCompletions * TASK_COMPLETION_XP;
+  const totalXp = totalXpFromCounts(counts);
   const level = levelForXp(totalXp);
   const currentLevelThreshold = xpThresholdForLevel(level);
   const nextLevelThreshold = xpThresholdForLevel(level + 1);

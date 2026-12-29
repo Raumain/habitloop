@@ -193,7 +193,7 @@ export default function TaskFormScreen() {
   const handleDelete = () => {
     Alert.alert(
       'Supprimer la tâche',
-      'La tâche sera définitivement retirée de votre liste.',
+      'La tâche sera définitivement retirée de votre liste. Les complétions déjà enregistrées sont conservées pour vos statistiques.',
       [
         { text: 'Annuler', style: 'cancel' },
         {

@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { computeTotalXp } from '../src/modules/gamification/xp';
+
 function applyMigrations(database: Database): void {
   const drizzleDir = join(import.meta.dir, '..', 'drizzle');
   const migrations = readdirSync(drizzleDir)
@@ -215,6 +217,50 @@ describe('migrations SQLite', () => {
       .query<{ count: number }, []>('SELECT COUNT(*) AS count FROM completions')
       .get();
     expect(count).toEqual({ count: 3 });
+
+    database.close();
+  });
+
+  test('conserve la complétion d’une tâche supprimée pour l’XP cumulée', () => {
+    const database = new Database(':memory:');
+    applyMigrations(database);
+
+    database
+      .query(
+        `INSERT INTO tasks (id, name, due_date, criticality, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run('task-done', 'Ranger', '2026-12-29', 'normal', 1, 1);
+    database
+      .query(
+        `INSERT INTO completions (id, item_type, item_id, completed_on, completed_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run('task:task-done:2026-12-29', 'task', 'task-done', '2026-12-29', 100);
+
+    // Supprimer la tâche ne supprime jamais ses complétions : l'XP cumulée reste acquise.
+    database.query('DELETE FROM tasks WHERE id = ?').run('task-done');
+
+    const remainingTasks = database
+      .query<{ count: number }, []>('SELECT COUNT(*) AS count FROM tasks')
+      .get();
+    expect(remainingTasks).toEqual({ count: 0 });
+
+    const completionRows = database
+      .query<
+        { item_type: 'habit' | 'task'; item_id: string; completed_on: string },
+        []
+      >('SELECT item_type, item_id, completed_on FROM completions')
+      .all();
+    expect(
+      computeTotalXp(
+        completionRows.map((row) => ({
+          itemType: row.item_type,
+          itemId: row.item_id,
+          completedOn: row.completed_on,
+        })),
+      ),
+    ).toBe(5);
 
     database.close();
   });
