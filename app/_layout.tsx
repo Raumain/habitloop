@@ -70,10 +70,8 @@ export default function RootLayout() {
       <ThemeHydrator />
       <ThemedStatusBar />
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="calendar" />
+        <Stack.Screen name="(tabs)" />
         <Stack.Screen name="habits" />
-        <Stack.Screen name="stats" />
         <Stack.Screen name="habit/[id]" />
         <Stack.Screen name="tasks" />
         <Stack.Screen name="task/[id]" />

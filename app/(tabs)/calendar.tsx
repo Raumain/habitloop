@@ -128,14 +128,6 @@ export default function CalendarScreen() {
         ? formatWeekLabel(range.start, range.end)
         : formatMonthLabel(selectedDate);
 
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/');
-    }
-  };
-
   const categoryName = (categoryId: string | null): string | null => {
     if (!categoryId) {
       return null;
@@ -184,26 +176,10 @@ export default function CalendarScreen() {
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: colors.background }]}
-      edges={['top', 'bottom']}
+      edges={['top']}
     >
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retour à Aujourd’hui"
-            hitSlop={8}
-            onPress={goBack}
-            style={({ pressed }) => [
-              styles.iconButton,
-              {
-                backgroundColor: colors.surfaceMuted,
-                borderColor: colors.border,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.backIcon, { color: colors.text }]}>‹</Text>
-          </Pressable>
           <View style={styles.headerText}>
             <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
               Calendrier
@@ -538,20 +514,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backIcon: {
-    fontSize: 26,
-    lineHeight: 28,
-    fontWeight: '500',
-    marginTop: -2,
   },
   headerText: {
     flex: 1,
