@@ -14,6 +14,18 @@ export function listHabitRows(database: Database = db): HabitRow[] {
     .all();
 }
 
+/**
+ * Liste toutes les habitudes, y compris celles supprimées logiquement, afin de
+ * préserver leur historique dans les statistiques (séries, export).
+ */
+export function listAllHabitRows(database: Database = db): HabitRow[] {
+  return database
+    .select()
+    .from(habits)
+    .orderBy(asc(habits.createdAt), asc(habits.name))
+    .all();
+}
+
 export function getHabitRowById(id: string, database: Database = db): HabitRow | null {
   const row = database
     .select()

@@ -12,8 +12,13 @@ import {
   getGamificationSummary,
   type GamificationSummary,
 } from '@/modules/gamification';
+import { getStreakSummary, type StreakSummary } from '@/modules/streaks';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
+
+function formatDays(count: number): string {
+  return `${count} ${count > 1 ? 'jours' : 'jour'}`;
+}
 
 export default function StatsScreen() {
   const router = useRouter();
@@ -25,11 +30,19 @@ export default function StatsScreen() {
       return null;
     }
   });
+  const [streaks, setStreaks] = useState<StreakSummary | null>(() => {
+    try {
+      return getStreakSummary();
+    } catch {
+      return null;
+    }
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
       setSummary(getGamificationSummary());
+      setStreaks(getStreakSummary());
       setLoadError(null);
     } catch {
       setLoadError('Impossible de charger vos statistiques.');
@@ -55,6 +68,16 @@ export default function StatsScreen() {
   const progressLabel = summary
     ? `${summary.xpIntoLevel} XP sur ${summary.xpForNextLevel} XP vers le niveau ${nextLevel}`
     : '';
+  const globalStreak = streaks?.global ?? null;
+  const todayStreakLabel = !globalStreak
+    ? ''
+    : !globalStreak.hasHistory
+      ? 'Aucune activité enregistrée pour le moment.'
+      : globalStreak.todayDue === 0
+        ? 'Journée complète : rien de dû aujourd’hui.'
+        : globalStreak.todayComplete
+          ? `Journée complète (${globalStreak.todayCompleted}/${globalStreak.todayDue}).`
+          : `Journée en cours — ${globalStreak.todayCompleted}/${globalStreak.todayDue} complétés.`;
 
   return (
     <SafeAreaView
@@ -96,7 +119,7 @@ export default function StatsScreen() {
         </View>
       ) : null}
 
-      {!loadError && summary ? (
+      {!loadError && summary && streaks && globalStreak ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View
             style={[
@@ -156,6 +179,121 @@ export default function StatsScreen() {
 
           <View
             style={[
+              styles.streakCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Série globale
+            </Text>
+            <View style={styles.globalStreakRow}>
+              <Text
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={styles.flameIcon}
+              >
+                🔥
+              </Text>
+              <View style={styles.globalStreakText}>
+                <Text
+                  accessibilityLabel={`Série globale actuelle : ${formatDays(globalStreak.current)}`}
+                  style={[styles.globalStreakValue, { color: colors.text }]}
+                >
+                  {formatDays(globalStreak.current)}
+                </Text>
+                <Text style={[styles.globalStreakHint, { color: colors.textMuted }]}>
+                  {globalStreak.hasHistory
+                    ? 'jours consécutifs de journées complètes'
+                    : 'aucune journée enregistrée'}
+                </Text>
+              </View>
+            </View>
+            <Text
+              style={[
+                styles.streakStatus,
+                { color: globalStreak.todayComplete ? colors.primary : colors.textMuted },
+              ]}
+            >
+              {todayStreakLabel}
+            </Text>
+            {globalStreak.hasHistory ? (
+              <Text style={[styles.streakRecord, { color: colors.textMuted }]}>
+                Record : {formatDays(globalStreak.best)}
+              </Text>
+            ) : null}
+          </View>
+
+          <View
+            style={[
+              styles.detailCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Séries par habitude
+            </Text>
+            {streaks.habits.length === 0 ? (
+              <Text style={[styles.detailValue, { color: colors.textMuted }]}>
+                Créez une habitude pour suivre sa série.
+              </Text>
+            ) : (
+              streaks.habits.map((entry, index) => (
+                <View key={entry.habitId} style={styles.habitStreakBlock}>
+                  {index > 0 ? (
+                    <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                  ) : null}
+                  <View
+                    accessible
+                    accessibilityLabel={`${entry.habitName}${entry.deleted ? ' (supprimée)' : ''} : série de ${formatDays(entry.current)}, record de ${formatDays(entry.best)}`}
+                    style={styles.habitStreakRow}
+                  >
+                    <View style={styles.habitStreakIdentity}>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.detailLabel,
+                          { color: entry.deleted ? colors.textMuted : colors.text },
+                        ]}
+                      >
+                        {entry.habitName}
+                      </Text>
+                      {entry.deleted ? (
+                        <Text style={[styles.deletedTag, { color: colors.textMuted }]}>
+                          Supprimée
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.habitStreakRight}>
+                      <View
+                        style={[
+                          styles.habitStreakBadge,
+                          {
+                            backgroundColor:
+                              entry.current > 0 ? colors.primarySoft : colors.surfaceMuted,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.habitStreakBadgeText,
+                            { color: entry.current > 0 ? colors.primary : colors.textMuted },
+                          ]}
+                        >
+                          {formatDays(entry.current)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.habitStreakRecord, { color: colors.textMuted }]}>
+                        Record : {formatDays(entry.best)}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+
+          <View
+            style={[
               styles.detailCard,
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
@@ -187,6 +325,12 @@ export default function StatsScreen() {
               {HABIT_COMPLETION_XP} XP par habitude complétée, {TASK_COMPLETION_XP} XP par tâche
               complétée. Chaque niveau suivant demande {XP_PER_LEVEL} XP cumulés de plus
               (niveau 1 à 0 XP, niveau 2 à 100 XP, niveau 3 à 200 XP…).
+            </Text>
+            <Text style={[styles.noteText, { color: colors.textMuted }]}>
+              Une journée est complète lorsque toutes les habitudes planifiées et toutes les
+              tâches à échéance ce jour-là sont cochées ; une journée sans rien de dû compte
+              comme complète. Une habitude ne compte que sur ses jours planifiés, et un jour non
+              planifié est neutre.
             </Text>
             <Text style={[styles.noteText, { color: colors.textMuted }]}>
               Le calcul est effectué localement sur l’appareil, sans réseau.
@@ -305,11 +449,81 @@ const styles = StyleSheet.create({
     fontSize: typography.tiny,
     fontWeight: '600',
   },
+  streakCard: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  globalStreakRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  flameIcon: {
+    fontSize: 34,
+    lineHeight: 40,
+  },
+  globalStreakText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  globalStreakValue: {
+    fontSize: typography.title,
+    fontWeight: '800',
+  },
+  globalStreakHint: {
+    fontSize: typography.small,
+    fontWeight: '600',
+  },
+  streakStatus: {
+    fontSize: typography.small,
+    fontWeight: '700',
+  },
+  streakRecord: {
+    fontSize: typography.tiny,
+    fontWeight: '600',
+  },
   detailCard: {
     borderRadius: radius.lg,
     borderWidth: 1,
     padding: spacing.lg,
     gap: spacing.md,
+  },
+  habitStreakBlock: {
+    gap: spacing.md,
+  },
+  habitStreakRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  habitStreakIdentity: {
+    flex: 1,
+    gap: 2,
+  },
+  deletedTag: {
+    fontSize: typography.tiny,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  habitStreakRight: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+  },
+  habitStreakBadge: {
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  habitStreakBadgeText: {
+    fontSize: typography.small,
+    fontWeight: '800',
+  },
+  habitStreakRecord: {
+    fontSize: typography.tiny,
+    fontWeight: '600',
   },
   sectionTitle: {
     fontSize: typography.body,

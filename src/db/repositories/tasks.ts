@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
 
 import { db } from '../client';
 import { tasks, type NewTaskRow, type TaskRow } from '../schema';
@@ -6,6 +6,19 @@ import { tasks, type NewTaskRow, type TaskRow } from '../schema';
 type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function listTaskRows(database: Database = db): TaskRow[] {
+  return database
+    .select()
+    .from(tasks)
+    .where(isNull(tasks.deletedAt))
+    .orderBy(asc(tasks.dueDate), asc(tasks.createdAt), asc(tasks.name))
+    .all();
+}
+
+/**
+ * Liste toutes les tâches, y compris celles supprimées logiquement, afin de
+ * préserver leur historique dans les statistiques (séries, export).
+ */
+export function listAllTaskRows(database: Database = db): TaskRow[] {
   return database
     .select()
     .from(tasks)
@@ -17,7 +30,7 @@ export function listTaskRowsByDueDate(dueDate: string, database: Database = db):
   return database
     .select()
     .from(tasks)
-    .where(eq(tasks.dueDate, dueDate))
+    .where(and(eq(tasks.dueDate, dueDate), isNull(tasks.deletedAt)))
     .orderBy(asc(tasks.createdAt), asc(tasks.name))
     .all();
 }
@@ -30,13 +43,23 @@ export function listTaskRowsBetween(
   return database
     .select()
     .from(tasks)
-    .where(and(gte(tasks.dueDate, startDate), lte(tasks.dueDate, endDate)))
+    .where(
+      and(
+        gte(tasks.dueDate, startDate),
+        lte(tasks.dueDate, endDate),
+        isNull(tasks.deletedAt),
+      ),
+    )
     .orderBy(asc(tasks.dueDate), asc(tasks.createdAt), asc(tasks.name))
     .all();
 }
 
 export function getTaskRowById(id: string, database: Database = db): TaskRow | null {
-  const row = database.select().from(tasks).where(eq(tasks.id, id)).get();
+  const row = database
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)))
+    .get();
   return row ?? null;
 }
 
@@ -52,14 +75,23 @@ export function updateTaskRow(
   const row = database
     .update(tasks)
     .set(values)
-    .where(eq(tasks.id, id))
+    .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)))
     .returning()
     .get();
   return row ?? null;
 }
 
-export function deleteTaskRow(id: string, database: Database = db): TaskRow | null {
-  const row = database.delete(tasks).where(eq(tasks.id, id)).returning().get();
+export function softDeleteTaskRow(
+  id: string,
+  deletedAt: number,
+  database: Database = db,
+): TaskRow | null {
+  const row = database
+    .update(tasks)
+    .set({ deletedAt, updatedAt: deletedAt })
+    .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)))
+    .returning()
+    .get();
   return row ?? null;
 }
 
@@ -71,6 +103,6 @@ export function clearTaskCategory(
   database
     .update(tasks)
     .set({ categoryId: null, updatedAt })
-    .where(eq(tasks.categoryId, categoryId))
+    .where(and(eq(tasks.categoryId, categoryId), isNull(tasks.deletedAt)))
     .run();
 }

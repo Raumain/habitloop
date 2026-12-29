@@ -3,12 +3,12 @@ import * as Crypto from 'expo-crypto';
 import type { TaskRow } from '@/db/schema';
 import { listCategoryRows } from '@/db/repositories/categories';
 import {
-  deleteTaskRow,
   getTaskRowById,
   insertTaskRow,
   listTaskRows,
   listTaskRowsBetween,
   listTaskRowsByDueDate,
+  softDeleteTaskRow,
   updateTaskRow,
 } from '@/db/repositories/tasks';
 import { refreshReminderForItem, removeReminderForItem } from '../notifications/service';
@@ -121,8 +121,11 @@ export function deleteTask(id: string): void {
   if (!existing) {
     throw new Error('Tâche introuvable.');
   }
-  // Les complétions de la tâche sont conservées : l'XP cumulée et l'historique
-  // des statistiques ne doivent pas diminuer quand une tâche est supprimée.
-  deleteTaskRow(id);
+  // Suppression logique : la tâche disparaît des listes mais son historique
+  // (date d'échéance incluse) reste conservé pour les séries et l'XP cumulée.
+  const deleted = softDeleteTaskRow(id, Date.now());
+  if (!deleted) {
+    throw new Error('Tâche introuvable.');
+  }
   void removeReminderForItem('task', id).catch(() => undefined);
 }

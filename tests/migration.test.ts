@@ -238,13 +238,18 @@ describe('migrations SQLite', () => {
       )
       .run('task:task-done:2026-12-29', 'task', 'task-done', '2026-12-29', 100);
 
-    // Supprimer la tâche ne supprime jamais ses complétions : l'XP cumulée reste acquise.
-    database.query('DELETE FROM tasks WHERE id = ?').run('task-done');
+    // Suppression logique : la ligne est conservée (historique des séries) et
+    // les complétions ne sont jamais supprimées (l'XP cumulée reste acquise).
+    database
+      .query('UPDATE tasks SET deleted_at = 2, updated_at = 2 WHERE id = ?')
+      .run('task-done');
 
-    const remainingTasks = database
-      .query<{ count: number }, []>('SELECT COUNT(*) AS count FROM tasks')
-      .get();
-    expect(remainingTasks).toEqual({ count: 0 });
+    const deletedTask = database
+      .query<{ deleted_at: number | null }, [string]>(
+        'SELECT deleted_at FROM tasks WHERE id = ?',
+      )
+      .get('task-done');
+    expect(deletedTask).toEqual({ deleted_at: 2 });
 
     const completionRows = database
       .query<

@@ -38,6 +38,7 @@ npx expo export --platform android --output-dir dist
 - `src/db/` — client `expo-sqlite` (`enableChangeListener: true`), schéma Drizzle, migrations SQL bundlées via Metro et repositories typés
 - `src/modules/habits/` — types, validation, description française, calcul de récurrence (`isHabitDueOnDate`) et service de persistance
 - `src/modules/today/` — composition et tri de la liste du jour (habitudes dues et tâches à échéance) et bascule de complétion persistée
+- `src/modules/streaks/` — calcul local des séries (série globale de journées complètes et série par habitude sans manquement) à partir de l’historique `habits`, `tasks` et `completions`
 - `src/theme/` — tokens clair/sombre et préférence de thème persistée
 - `src/components/` — primitives d’interface (boutons avec retour haptique, champs, cartes, bascule de thème)
 - `drizzle/` — migrations SQL générées et `migrations.js` consommé par `useMigrations`
@@ -102,4 +103,16 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - L’XP cumulée est dérivée de l’historique local `completions` (aucune table supplémentaire) : cocher ou décocher une entrée met immédiatement à jour l’XP et le niveau, et le calcul fonctionne hors ligne. Supprimer une tâche retire la tâche de la liste mais conserve ses complétions : l’XP déjà gagnée n’est pas perdue.
 - Écran `app/stats.tsx`, accessible depuis le bouton « Stats » de l’écran Aujourd’hui : niveau courant, XP cumulée, barre de progression vers le niveau suivant et détail par habitudes et tâches.
 - Arbitrage story / spec : la story #7 indique « 10 XP par complétion » et un coût de niveau croissant de +50 XP ; la spec (contrainte dure) et le PRD imposent 10 XP par habitude, 5 XP par tâche et un seuil cumulé de `100 × (n − 1)`. C’est la spec qui est appliquée.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #8 — Suivre ses séries
+
+- Module `src/modules/streaks/` : calcul pur et testable hors appareil (`compute.ts`) et lecture de l’historique local via les repositories (`service.ts`), sans table supplémentaire ni requête réseau.
+- Une journée est complète lorsque toutes les habitudes planifiées ce jour-là et toutes les tâches à échéance ce jour-là sont cochées ; la série globale progresse pour chaque journée complète consécutive et une journée sans rien de dû compte comme complète.
+- Une habitude ne compte que sur ses jours planifiés (quotidiens, jours choisis, mensuels avec repli sur le dernier jour du mois, à partir de son jour de création) : sa série progresse quand elle y est faite, s’interrompt sur un manquement planifié et un jour non planifié reste neutre.
+- Journée en cours : le manquement n’est constaté qu’au passage au jour suivant (00h00 locales), donc une journée du jour encore incomplète ne casse pas encore la série globale ou par habitude.
+- Habitudes supprimées : leur historique est conservé (soft delete déjà en place) ; elles restent comptées jusqu’à la veille de leur suppression, leur série est figée et elles apparaissent marquées « Supprimée » dans les statistiques.
+- Tâches supprimées : la suppression est désormais logique (`deleted_at`, migration `drizzle/0005_soft_delete_tasks.sql`), comme pour les habitudes. Une tâche disparaît des listes, du calendrier et des rappels, mais son échéance et ses complétions restent dans l’historique : supprimer une tâche manquée ne réécrit plus le passé ni n’allonge artificiellement la série globale.
+- Arbitrage assumé : modifier la récurrence ou la date d’échéance d’une entrée existante recalcule son historique sur la définition actuelle (pas d’historique de versions de récurrence) ; à réévaluer si le report automatique des tâches à 00h00 est implémenté.
+- Écran `app/stats.tsx` : carte « Série globale » (série en cours, état de la journée, record) et carte « Séries par habitude » (série en cours et record de chaque habitude), rechargées à chaque affichage pour refléter immédiatement une coche ou une décoche.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
