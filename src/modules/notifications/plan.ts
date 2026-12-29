@@ -140,10 +140,18 @@ export function planHabitReminders(
   }
   const { now, completedKeys } = options;
   const horizonDays = options.horizonDays ?? REMINDER_HORIZON_DAYS;
+  const isMonthly = habit.recurrenceType === 'monthly';
+  // Une échéance mensuelle peut tomber au-delà de l'horizon (ex. jour 31 consulté le 1er) :
+  // on garantit toujours la prochaine occurrence due, sans multiplier les alarmes.
+  const searchDays = isMonthly ? Math.max(horizonDays, 32) : horizonDays;
   const planned: PlannedReminder[] = [];
   const { title, body } = reminderContent('habit', habit.name);
 
-  for (let offset = 0; offset < horizonDays; offset += 1) {
+  for (let offset = 0; offset < searchDays; offset += 1) {
+    const withinHorizon = offset < horizonDays;
+    if (!withinHorizon && (!isMonthly || planned.length > 0)) {
+      break;
+    }
     // Midi pour éviter les bascules d'heure d'été lors de l'incrément de jours.
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12, 0, 0, 0);
     if (!isHabitDueOnDate(habit, day)) {
@@ -167,6 +175,9 @@ export function planHabitReminders(
       title,
       body,
     });
+    if (!withinHorizon) {
+      break;
+    }
   }
 
   return planned;

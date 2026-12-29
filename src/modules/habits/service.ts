@@ -10,7 +10,7 @@ import {
 } from '@/db/repositories/habits';
 import { refreshReminderForItem, removeReminderForItem } from '../notifications/service';
 import type { Criticality, Habit, HabitDraft, HabitInput } from './types';
-import { validateHabitInput, type HabitFormErrors } from './validation';
+import { parseWeekdays, validateHabitInput, type HabitFormErrors } from './validation';
 
 export class HabitValidationError extends Error {
   readonly errors: HabitFormErrors;
@@ -19,21 +19,6 @@ export class HabitValidationError extends Error {
     super('Les informations de l’habitude sont invalides.');
     this.name = 'HabitValidationError';
     this.errors = errors;
-  }
-}
-
-function parseWeekdays(raw: string | null): number[] {
-  if (!raw) {
-    return [];
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed.filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7);
-  } catch {
-    return [];
   }
 }
 

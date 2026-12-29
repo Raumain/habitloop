@@ -6,6 +6,7 @@ import { listCompletionRowsBetween } from '@/db/repositories/completions';
 import { getHabitRowById, listHabitRows } from '@/db/repositories/habits';
 import { getTaskRowById, listTaskRows } from '@/db/repositories/tasks';
 import type { HabitRow, TaskRow } from '@/db/schema';
+import { parseWeekdays } from '@/modules/habits/validation';
 import { toLocalIsoDate } from '@/modules/tasks/validation';
 import {
   buildCompletionKeySet,
@@ -18,6 +19,7 @@ import {
 import {
   REMINDER_CHANNEL_ID,
   REMINDER_HORIZON_DAYS,
+  REMINDER_IDENTIFIER_PREFIX,
   type NotificationPermissionState,
   type PlannedReminder,
   type ReconcileResult,
@@ -55,21 +57,6 @@ export function configureNotificationHandler(): void {
 }
 
 void configureNotificationHandler();
-
-function parseWeekdays(raw: string | null): number[] {
-  if (!raw) {
-    return [];
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed.filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7);
-  } catch {
-    return [];
-  }
-}
 
 function rowToReminderHabit(row: HabitRow): ReminderHabitSource {
   return {
@@ -336,7 +323,7 @@ export async function refreshReminderForItem(
   itemId: string,
   now: Date = new Date(),
 ): Promise<void> {
-  const itemPrefix = `habitloop-reminder:${kind}:${itemId}:`;
+  const itemPrefix = `${REMINDER_IDENTIFIER_PREFIX}${kind}:${itemId}:`;
   const existing = (await listExistingReminders()).filter((request) =>
     request.identifier.startsWith(itemPrefix),
   );
@@ -377,7 +364,7 @@ export async function removeReminderForItem(
   kind: ReminderItemKind,
   itemId: string,
 ): Promise<void> {
-  const itemPrefix = `habitloop-reminder:${kind}:${itemId}:`;
+  const itemPrefix = `${REMINDER_IDENTIFIER_PREFIX}${kind}:${itemId}:`;
   const existing = (await listExistingReminders()).filter((request) =>
     request.identifier.startsWith(itemPrefix),
   );

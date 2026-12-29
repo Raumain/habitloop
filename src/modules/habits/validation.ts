@@ -30,6 +30,22 @@ export interface HabitValidationResult {
 
 export const FIXED_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** Décode les jours de la semaine stockés en JSON (1 = lundi … 7 = dimanche). */
+export function parseWeekdays(raw: string | null): number[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7);
+  } catch {
+    return [];
+  }
+}
+
 function isRecurrenceType(value: unknown): value is RecurrenceType {
   return typeof value === 'string' && (RECURRENCE_TYPES as readonly string[]).includes(value);
 }

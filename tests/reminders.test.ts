@@ -146,6 +146,29 @@ describe('planHabitReminders', () => {
     ]);
   });
 
+  test('garantit la prochaine occurrence mensuelle même au-delà de l’horizon', () => {
+    const firstOfMonth = new Date(2026, 11, 1, 10, 0, 0, 0);
+    const planned = planHabitReminders(monthlyHabit, { now: firstOfMonth, horizonDays: 14 });
+    expect(planned.map((reminder) => reminder.isoDate)).toEqual(['2026-12-31']);
+
+    const lateDecember = new Date(2026, 11, 20, 10, 0, 0, 0);
+    const nextMonth = planHabitReminders(
+      { ...monthlyHabit, monthlyDay: 5 },
+      { now: lateDecember, horizonDays: 14 },
+    );
+    expect(nextMonth.map((reminder) => reminder.isoDate)).toEqual(['2027-01-05']);
+  });
+
+  test('ne programme qu’une seule occurrence hors horizon pour une habitude mensuelle', () => {
+    const firstOfMonth = new Date(2026, 11, 1, 10, 0, 0, 0);
+    const planned = planHabitReminders(
+      { ...monthlyHabit, monthlyDay: 1 },
+      { now: firstOfMonth, horizonDays: 14 },
+    );
+    // 1er décembre (aujourd'hui, heure passée) puis 1er janvier uniquement.
+    expect(planned.map((reminder) => reminder.isoDate)).toEqual(['2027-01-01']);
+  });
+
   test('ne programme rien si le rappel est désactivé ou mal configuré', () => {
     expect(planHabitReminders({ ...fixedHabit, reminderEnabled: false }, { now })).toEqual([]);
     expect(planHabitReminders({ ...dayHabit, reminderTime: null }, { now })).toEqual([]);

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -87,8 +87,14 @@ export default function TodayScreen() {
       const state = await requestNotificationPermission();
       if (state.granted) {
         await reconcileReminders();
+        setPermissionDenied(false);
+      } else {
+        setPermissionDenied(true);
+        if (!state.canAskAgain) {
+          // Refus définitif : seul le passage par les réglages système peut réautoriser.
+          await Linking.openSettings();
+        }
       }
-      setPermissionDenied(state.status === 'denied');
     } finally {
       setPermissionBusy(false);
     }

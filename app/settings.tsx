@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -126,6 +126,10 @@ export default function SettingsScreen() {
         setReminderMessage(null);
       } else {
         setReminderMessage(NOTIFICATION_PERMISSION_ERROR_MESSAGE);
+        if (!state.canAskAgain) {
+          // Refus définitif : ouvrir les réglages système de l'application.
+          await Linking.openSettings();
+        }
       }
       await refreshDiagnostics();
     } finally {
