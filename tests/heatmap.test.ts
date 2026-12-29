@@ -273,7 +273,8 @@ describe('comptage des complétions par jour', () => {
     });
 
     expect(summary.startDate).toBe('2026-08-17');
-    expect(findDay(summary, '2026-08-17')).toMatchObject({ count: 1, level: 4 });
+    // Une seule complétion sur la période reste au niveau 1 (intensité minimale active).
+    expect(findDay(summary, '2026-08-17')).toMatchObject({ count: 1, level: 1 });
     expect(summary.totalCompletions).toBe(1);
     expect(summary.activeDays).toBe(1);
   });
