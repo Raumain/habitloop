@@ -39,6 +39,7 @@ npx expo export --platform android --output-dir dist
 - `src/modules/habits/` — types, validation, description française, calcul de récurrence (`isHabitDueOnDate`) et service de persistance
 - `src/modules/today/` — composition et tri de la liste du jour (habitudes dues et tâches à échéance) et bascule de complétion persistée
 - `src/modules/streaks/` — calcul local des séries (série globale de journées complètes et série par habitude sans manquement) à partir de l’historique `habits`, `tasks` et `completions`
+- `src/modules/stats/` — calcul local de la heatmap d’activité (une case par jour, du lundi au dimanche, sur les dernières semaines) à partir des complétions enregistrées, filtrable sur les habitudes et les tâches
 - `src/theme/` — tokens clair/sombre et préférence de thème persistée
 - `src/components/` — primitives d’interface (boutons avec retour haptique, champs, cartes, bascule de thème)
 - `drizzle/` — migrations SQL générées et `migrations.js` consommé par `useMigrations`
@@ -115,4 +116,13 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Tâches supprimées : la suppression est désormais logique (`deleted_at`, migration `drizzle/0005_soft_delete_tasks.sql`), comme pour les habitudes. Une tâche disparaît des listes, du calendrier et des rappels, mais son échéance et ses complétions restent dans l’historique : supprimer une tâche manquée ne réécrit plus le passé ni n’allonge artificiellement la série globale.
 - Arbitrage assumé : modifier la récurrence ou la date d’échéance d’une entrée existante recalcule son historique sur la définition actuelle (pas d’historique de versions de récurrence) ; à réévaluer si le report automatique des tâches à 00h00 est implémenté.
 - Écran `app/stats.tsx` : carte « Série globale » (série en cours, état de la journée, record) et carte « Séries par habitude » (série en cours et record de chaque habitude), rechargées à chaque affichage pour refléter immédiatement une coche ou une décoche.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #9 — Visualiser sa heatmap d’activité
+
+- Module `src/modules/stats/` : calcul pur et testable hors appareil (`compute.ts`) et lecture de l’historique local via le repository `src/db/repositories/stats.ts` (`service.ts`), sans table supplémentaire ni requête réseau.
+- Heatmap façon GitHub affichée dans l’écran `app/stats.tsx` (`src/components/activity-heatmap.tsx`) : une colonne par semaine (lundi → dimanche, 20 dernières semaines), une case par jour dont la couleur traduit le nombre de complétions enregistrées ce jour-là, sur une échelle relative de 4 niveaux avec légende « Moins → Plus ».
+- Par défaut la heatmap compte les habitudes et les tâches complétées ; un sélecteur permet de basculer sur les habitudes seules ou les tâches seules. Le jour courant est mis en évidence et un appui sur une case affiche le détail du jour (nombre de complétions, habitudes et tâches) avec retour haptique.
+- Les complétions des habitudes et tâches supprimées restent comptées (leur historique est conservé dans la table `completions`), et le calcul est dédoublonné par occurrence et par jour. Les complétions sont relues à chaque affichage de l’écran : cocher ou décocher une entrée met la heatmap à jour immédiatement.
+- Données lues uniquement depuis SQLite local (`completions`), aucune requête réseau : la heatmap fonctionne hors ligne. Palette dédiée en thème clair et en thème sombre.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

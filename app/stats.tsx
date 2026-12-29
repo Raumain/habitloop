@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ActivityHeatmap } from '@/components/activity-heatmap';
 import { Button } from '@/components/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
@@ -12,6 +13,11 @@ import {
   getGamificationSummary,
   type GamificationSummary,
 } from '@/modules/gamification';
+import {
+  getHeatmapSummary,
+  type HeatmapMode,
+  type HeatmapSummary,
+} from '@/modules/stats';
 import { getStreakSummary, type StreakSummary } from '@/modules/streaks';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
@@ -37,12 +43,30 @@ export default function StatsScreen() {
       return null;
     }
   });
+  const [heatmap, setHeatmap] = useState<HeatmapSummary | null>(() => {
+    try {
+      return getHeatmapSummary({ mode: 'all' });
+    } catch {
+      return null;
+    }
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
       setSummary(getGamificationSummary());
       setStreaks(getStreakSummary());
+      // Le mode actif est porté par la heatmap elle-même : on le conserve au rechargement.
+      setHeatmap((current) => getHeatmapSummary({ mode: current?.mode ?? 'all' }));
+      setLoadError(null);
+    } catch {
+      setLoadError('Impossible de charger vos statistiques.');
+    }
+  }, []);
+
+  const changeHeatmapMode = useCallback((next: HeatmapMode) => {
+    try {
+      setHeatmap(getHeatmapSummary({ mode: next }));
       setLoadError(null);
     } catch {
       setLoadError('Impossible de charger vos statistiques.');
@@ -119,7 +143,7 @@ export default function StatsScreen() {
         </View>
       ) : null}
 
-      {!loadError && summary && streaks && globalStreak ? (
+      {!loadError && summary && streaks && globalStreak && heatmap ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View
             style={[
@@ -176,6 +200,12 @@ export default function StatsScreen() {
               </Text>
             </View>
           </View>
+
+          <ActivityHeatmap
+            summary={heatmap}
+            mode={heatmap.mode}
+            onModeChange={changeHeatmapMode}
+          />
 
           <View
             style={[
