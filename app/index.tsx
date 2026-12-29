@@ -49,6 +49,22 @@ export default function HabitListScreen() {
         <View style={styles.headerActions}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Voir les tâches"
+            hitSlop={8}
+            onPress={() => router.push('/tasks')}
+            style={({ pressed }) => [
+              styles.tasksButton,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.tasksLabel, { color: colors.text }]}>Tâches</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Réglages"
             hitSlop={8}
             onPress={() => router.push('/settings')}
@@ -141,6 +157,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  tasksButton: {
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tasksLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
   },
   settingsButton: {
     width: 40,
