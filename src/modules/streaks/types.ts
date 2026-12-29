@@ -17,6 +17,7 @@ export interface StreakTaskSource {
   name: string;
   dueDate: string;
   createdAt: number;
+  deletedAt: number | null;
 }
 
 export interface StreakCompletionSource {

@@ -49,10 +49,12 @@ export const tasks = sqliteTable(
     reminderTime: text('reminder_time'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at'),
   },
   (table) => [
     index('tasks_due_date_idx').on(table.dueDate),
     index('tasks_category_id_idx').on(table.categoryId),
+    index('tasks_deleted_at_idx').on(table.deletedAt),
   ],
 );
 

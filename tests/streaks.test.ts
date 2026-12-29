@@ -33,6 +33,7 @@ function task(overrides: Partial<StreakTaskSource> & { id: string }): StreakTask
     name: overrides.id,
     dueDate: '2026-12-29',
     createdAt: at(2026, 12, 29),
+    deletedAt: null,
     ...overrides,
   };
 }
@@ -207,6 +208,75 @@ describe('série globale de journées complètes', () => {
     expect(summary.global.best).toBe(1);
     expect(summary.global.todayDue).toBe(0);
     expect(summary.global.todayComplete).toBe(true);
+  });
+
+  test('une tâche supprimée conserve son manquement passé dans l’historique', () => {
+    const summary = computeStreakSummary({
+      habits: [habit({ id: 'h-eau', createdAt: at(2026, 12, 25) })],
+      tasks: [
+        task({
+          id: 't-manquee',
+          dueDate: '2026-12-26',
+          createdAt: at(2026, 12, 25),
+          deletedAt: at(2026, 12, 29, 9),
+        }),
+      ],
+      completions: habitDone(
+        'h-eau',
+        '2026-12-25',
+        '2026-12-26',
+        '2026-12-27',
+        '2026-12-28',
+        '2026-12-29',
+      ),
+      today: TODAY,
+    });
+
+    // Le 26 reste manqué malgré la suppression de la tâche le 29.
+    expect(summary.global.current).toBe(3);
+    expect(summary.global.best).toBe(3);
+    expect(summary.global.todayDue).toBe(1);
+    expect(summary.global.todayComplete).toBe(true);
+  });
+
+  test('une tâche supprimée avant son échéance n’est plus due', () => {
+    const summary = computeStreakSummary({
+      habits: [],
+      tasks: [
+        task({
+          id: 't-abandonnee',
+          dueDate: '2026-12-29',
+          createdAt: at(2026, 12, 27),
+          deletedAt: at(2026, 12, 28, 9),
+        }),
+      ],
+      completions: [],
+      today: TODAY,
+    });
+
+    // 27 : rien de dû ; 28 : tâche supprimée ce jour-là (plus due) ; 29 : plus due.
+    expect(summary.global.current).toBe(3);
+    expect(summary.global.todayDue).toBe(0);
+    expect(summary.global.todayComplete).toBe(true);
+  });
+
+  test('une tâche supprimée après avoir été faite laisse sa journée complète', () => {
+    const summary = computeStreakSummary({
+      habits: [],
+      tasks: [
+        task({
+          id: 't-faite',
+          dueDate: '2026-12-28',
+          createdAt: at(2026, 12, 27),
+          deletedAt: at(2026, 12, 29, 9),
+        }),
+      ],
+      completions: taskDone('t-faite', '2026-12-28'),
+      today: TODAY,
+    });
+
+    expect(summary.global.current).toBe(3);
+    expect(summary.global.best).toBe(3);
   });
 });
 

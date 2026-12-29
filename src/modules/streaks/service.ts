@@ -1,6 +1,6 @@
 import { listCompletionRows } from '@/db/repositories/completions';
 import { listAllHabitRows } from '@/db/repositories/habits';
-import { listTaskRows } from '@/db/repositories/tasks';
+import { listAllTaskRows } from '@/db/repositories/tasks';
 import { parseWeekdays } from '../habits/validation';
 import { computeStreakSummary } from './compute';
 import type { StreakSummary } from './types';
@@ -21,11 +21,12 @@ export function getStreakSummary(today: Date = new Date()): StreakSummary {
       createdAt: row.createdAt,
       deletedAt: row.deletedAt,
     })),
-    tasks: listTaskRows().map((row) => ({
+    tasks: listAllTaskRows().map((row) => ({
       id: row.id,
       name: row.name,
       dueDate: row.dueDate,
       createdAt: row.createdAt,
+      deletedAt: row.deletedAt,
     })),
     completions: listCompletionRows().map((row) => ({
       itemType: row.itemType,

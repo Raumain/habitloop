@@ -1,5 +1,5 @@
 import { isHabitDueOnDate } from '../habits/schedule';
-import { parseIsoDate, toLocalIsoDate } from '../tasks/validation';
+import { isValidIsoDate, parseIsoDate, toLocalIsoDate } from '../tasks/validation';
 import type {
   GlobalStreakSummary,
   HabitStreakSummary,
@@ -27,6 +27,12 @@ interface PreparedHabit {
   deletedOn: string | null;
 }
 
+interface PreparedTask {
+  source: StreakTaskSource;
+  createdOn: string;
+  deletedOn: string | null;
+}
+
 interface DayStats {
   due: number;
   completed: number;
@@ -46,25 +52,38 @@ function completionKey(itemType: StreakItemType, itemId: string, completedOn: st
   return `${itemType}:${itemId}:${completedOn}`;
 }
 
-function isValidIsoDate(value: string): boolean {
-  return parseIsoDate(value) !== null;
+function localDay(timestamp: number): string {
+  return toLocalIsoDate(new Date(timestamp));
 }
 
 function prepareHabit(source: StreakHabitSource): PreparedHabit {
   return {
     source,
-    createdOn: toLocalIsoDate(new Date(source.createdAt)),
-    deletedOn:
-      source.deletedAt === null ? null : toLocalIsoDate(new Date(source.deletedAt)),
+    createdOn: localDay(source.createdAt),
+    deletedOn: source.deletedAt === null ? null : localDay(source.deletedAt),
   };
 }
 
-/** Une habitude n'est due que le jour de sa création et avant sa suppression (exclue le jour de suppression). */
-function isHabitActiveOn(habit: PreparedHabit, isoDate: string): boolean {
-  if (isoDate < habit.createdOn) {
+function prepareTask(source: StreakTaskSource): PreparedTask {
+  return {
+    source,
+    createdOn: localDay(source.createdAt),
+    deletedOn: source.deletedAt === null ? null : localDay(source.deletedAt),
+  };
+}
+
+/**
+ * Une entrée n'est due que le jour de sa création et avant sa suppression
+ * (exclue dès le jour de sa suppression).
+ */
+function isActiveOn(
+  item: { createdOn: string; deletedOn: string | null },
+  isoDate: string,
+): boolean {
+  if (isoDate < item.createdOn) {
     return false;
   }
-  if (habit.deletedOn !== null && isoDate >= habit.deletedOn) {
+  if (item.deletedOn !== null && isoDate >= item.deletedOn) {
     return false;
   }
   return true;
@@ -176,13 +195,14 @@ export function computeStreakSummary({
     );
   }
 
-  const tasksByDueDate = new Map<string, string[]>();
-  for (const task of tasks) {
-    const bucket = tasksByDueDate.get(task.dueDate);
+  const preparedTasks = tasks.map(prepareTask);
+  const tasksByDueDate = new Map<string, PreparedTask[]>();
+  for (const task of preparedTasks) {
+    const bucket = tasksByDueDate.get(task.source.dueDate);
     if (bucket) {
-      bucket.push(task.id);
+      bucket.push(task);
     } else {
-      tasksByDueDate.set(task.dueDate, [task.id]);
+      tasksByDueDate.set(task.source.dueDate, [task]);
     }
   }
 
@@ -190,9 +210,9 @@ export function computeStreakSummary({
   for (const habit of preparedHabits) {
     historyDates.push(habit.createdOn);
   }
-  for (const task of tasks) {
-    historyDates.push(toLocalIsoDate(new Date(task.createdAt)));
-    historyDates.push(task.dueDate);
+  for (const task of preparedTasks) {
+    historyDates.push(task.createdOn);
+    historyDates.push(task.source.dueDate);
   }
   for (const completion of completions) {
     historyDates.push(completion.completedOn);
@@ -224,7 +244,7 @@ export function computeStreakSummary({
     let due = 0;
     let completed = 0;
     for (const habit of preparedHabits) {
-      if (!isHabitActiveOn(habit, isoDate) || !isHabitDueIso(habit, isoDate)) {
+      if (!isActiveOn(habit, isoDate) || !isHabitDueIso(habit, isoDate)) {
         continue;
       }
       due += 1;
@@ -232,9 +252,12 @@ export function computeStreakSummary({
         completed += 1;
       }
     }
-    for (const taskId of tasksByDueDate.get(isoDate) ?? []) {
+    for (const task of tasksByDueDate.get(isoDate) ?? []) {
+      if (!isActiveOn(task, isoDate)) {
+        continue;
+      }
       due += 1;
-      if (completionSet.has(completionKey('task', taskId, isoDate))) {
+      if (completionSet.has(completionKey('task', task.source.id, isoDate))) {
         completed += 1;
       }
     }
