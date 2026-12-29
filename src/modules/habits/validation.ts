@@ -19,6 +19,7 @@ export interface HabitFormErrors {
   monthlyDay?: string;
   scheduleType?: string;
   fixedTime?: string;
+  reminderTime?: string;
 }
 
 export interface HabitValidationResult {
@@ -93,6 +94,20 @@ export function validateHabitInput(draft: HabitDraft): HabitValidationResult {
     }
   }
 
+  const reminderEnabled = Boolean(draft.reminderEnabled);
+  let reminderTime: string | null = null;
+  if (reminderEnabled && draft.scheduleType === 'day') {
+    // Une habitude à heure fixe rappelle à son heure fixe ; le créneau « sur la journée »
+    // exige donc sa propre heure de rappel.
+    const rawReminderTime =
+      typeof draft.reminderTime === 'string' ? draft.reminderTime.trim() : '';
+    if (!FIXED_TIME_PATTERN.test(rawReminderTime)) {
+      errors.reminderTime = 'Saisissez une heure de rappel valide au format HH:MM.';
+    } else {
+      reminderTime = rawReminderTime;
+    }
+  }
+
   const valid = Object.keys(errors).length === 0;
   if (!valid) {
     return { valid, errors };
@@ -108,6 +123,8 @@ export function validateHabitInput(draft: HabitDraft): HabitValidationResult {
       monthlyDay,
       scheduleType: draft.scheduleType,
       fixedTime,
+      reminderEnabled,
+      reminderTime,
     },
   };
 }

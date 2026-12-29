@@ -3,11 +3,12 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { AppState, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { db } from '@/db/client';
 import migrations from '@/db/migrations';
+import { bootstrapReminders, reconcileReminders } from '@/modules/notifications';
 import { spacing, typography, palettes } from '@/theme/tokens';
 import { ThemeHydrator, useTheme } from '@/theme/theme-provider';
 
@@ -29,6 +30,21 @@ export default function RootLayout() {
       void SplashScreen.hideAsync().catch(() => undefined);
     }
   }, [success, error]);
+
+  // Au lancement (après les migrations) : demande l'autorisation sur Android 14+
+  // puis planifie les rappels. Au retour au premier plan : réconciliation idempotente.
+  useEffect(() => {
+    if (!success) {
+      return;
+    }
+    void bootstrapReminders().catch(() => undefined);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void reconcileReminders().catch(() => undefined);
+      }
+    });
+    return () => subscription.remove();
+  }, [success]);
 
   if (error) {
     const colors = palettes[scheme === 'dark' ? 'dark' : 'light'];

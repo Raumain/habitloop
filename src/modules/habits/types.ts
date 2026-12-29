@@ -31,6 +31,8 @@ export interface HabitInput {
   monthlyDay: number | null;
   scheduleType: ScheduleType;
   fixedTime: string | null;
+  reminderEnabled: boolean;
+  reminderTime: string | null;
 }
 
 export interface HabitDraft {
@@ -40,6 +42,8 @@ export interface HabitDraft {
   monthlyDay: number | string | null;
   scheduleType: ScheduleType;
   fixedTime: string | null;
+  reminderEnabled?: boolean;
+  reminderTime?: string | null;
 }
 
 export interface Habit extends HabitInput {

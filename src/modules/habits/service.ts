@@ -8,6 +8,7 @@ import {
   softDeleteHabitRow,
   updateHabitRow,
 } from '@/db/repositories/habits';
+import { refreshReminderForItem, removeReminderForItem } from '../notifications/service';
 import type { Criticality, Habit, HabitDraft, HabitInput } from './types';
 import { validateHabitInput, type HabitFormErrors } from './validation';
 
@@ -45,6 +46,8 @@ function rowToHabit(row: HabitRow): Habit {
     monthlyDay: row.monthlyDay,
     scheduleType: row.scheduleType,
     fixedTime: row.fixedTime,
+    reminderEnabled: row.reminderEnabled,
+    reminderTime: row.reminderTime,
     criticality: row.criticality as Criticality,
     categoryId: row.categoryId,
     createdAt: row.createdAt,
@@ -68,6 +71,8 @@ function toRowValues(input: HabitInput) {
     monthlyDay: input.recurrenceType === 'monthly' ? input.monthlyDay : null,
     scheduleType: input.scheduleType,
     fixedTime: input.scheduleType === 'fixed_time' ? input.fixedTime : null,
+    reminderEnabled: input.reminderEnabled,
+    reminderTime: input.scheduleType === 'day' ? input.reminderTime : null,
   };
 }
 
@@ -92,7 +97,9 @@ export function createHabit(draft: HabitDraft): Habit {
     updatedAt: now,
     deletedAt: null,
   });
-  return rowToHabit(row);
+  const habit = rowToHabit(row);
+  void refreshReminderForItem('habit', habit.id).catch(() => undefined);
+  return habit;
 }
 
 export function updateHabit(id: string, draft: HabitDraft): Habit {
@@ -104,6 +111,7 @@ export function updateHabit(id: string, draft: HabitDraft): Habit {
   if (!row) {
     throw new Error('Habitude introuvable.');
   }
+  void refreshReminderForItem('habit', id).catch(() => undefined);
   return rowToHabit(row);
 }
 
@@ -112,4 +120,5 @@ export function deleteHabit(id: string): void {
   if (!row) {
     throw new Error('Habitude introuvable.');
   }
+  void removeReminderForItem('habit', id).catch(() => undefined);
 }

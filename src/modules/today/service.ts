@@ -5,6 +5,7 @@ import {
   listCompletionRowsByDate,
 } from '@/db/repositories/completions';
 import { getHabitById, listHabits } from '../habits';
+import { refreshReminderForItem } from '../notifications/service';
 import { getTaskById, listTasksByDueDate } from '../tasks';
 import { toLocalIsoDate } from '../tasks/validation';
 import { buildCompletionId, buildTodayItems } from './build';
@@ -42,6 +43,8 @@ export function toggleTodayItemCompleted(
   const existing = getCompletionRow(kind, id, completedOn);
   if (existing) {
     deleteCompletionRow(kind, id, completedOn);
+    // Décocher l'entrée reprogramme le rappel du jour s'il reste à venir.
+    void refreshReminderForItem(kind, id, date).catch(() => undefined);
     return false;
   }
   insertCompletionRow({
@@ -51,5 +54,7 @@ export function toggleTodayItemCompleted(
     completedOn,
     completedAt: Date.now(),
   });
+  // Une entrée complétée ne doit plus notifier : le rappel du jour est retiré.
+  void refreshReminderForItem(kind, id, date).catch(() => undefined);
   return true;
 }

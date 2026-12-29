@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 
 import { db } from '../client';
 import { completions, type CompletionRow, type NewCompletionRow } from '../schema';
@@ -14,6 +14,19 @@ export function listCompletionRowsByDate(
     .from(completions)
     .where(eq(completions.completedOn, completedOn))
     .orderBy(asc(completions.completedAt), asc(completions.itemId))
+    .all();
+}
+
+export function listCompletionRowsBetween(
+  startDate: string,
+  endDate: string,
+  database: Database = db,
+): CompletionRow[] {
+  return database
+    .select()
+    .from(completions)
+    .where(and(gte(completions.completedOn, startDate), lte(completions.completedOn, endDate)))
+    .orderBy(asc(completions.completedOn), asc(completions.itemId))
     .all();
 }
 

@@ -75,3 +75,14 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Un compteur et une barre d’avancement résument les entrées faites sur le total du jour ; les entrées se modifient en appuyant sur leur contenu.
 - La gestion des habitudes est déplacée vers `app/habits.tsx`, accessible depuis l’en-tête d’Aujourd’hui avec les tâches et les réglages ; aucune requête réseau n’est effectuée.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #5 — Recevoir des rappels locaux
+
+- Module `src/modules/notifications/` : planification pure (`plan.ts`, testable hors appareil) et service Android (`service.ts`, seul point de contact avec `expo-notifications`). Tous les rappels sont locaux : aucune requête réseau ni jeton push, fonctionnement hors ligne garanti.
+- Migration `drizzle/0004_dusty_ben_grimm.sql` : champs `reminder_enabled` et `reminder_time` sur `habits` et `tasks`. Une habitude à heure fixe rappelle à son heure fixe ; une habitude sur la journée ou une tâche utilise l’heure de rappel configurée.
+- Formulaires d’habitude et de tâche : interrupteur « Rappel local » (et heure de rappel dédiée hors heure fixe). L’activation demande l’autorisation de notifications (`POST_NOTIFICATIONS`, Android 14+).
+- En cas de refus, l’application reste utilisable : aucun rappel n’est programmé et un message d’erreur indique que sans ces permissions elle ne peut pas fonctionner (formulaire et Réglages).
+- Une entrée déjà complétée le jour prévu ne reçoit aucune notification : le rappel est retiré à la complétion et la planification exclut les dates complétées.
+- Alarmes exactes : `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` déclarées ; avec l’autorisation système le rappel est exact, sinon Android le programme de façon inexacte (état affiché dans les Réglages).
+- Réconciliation idempotente au lancement (après migrations) et à chaque retour au premier plan : les 14 prochains jours de rappels sont alignés sur les données (et replanifiés après redémarrage ou mise à jour de l’application).
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

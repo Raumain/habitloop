@@ -6,6 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { isSystemCategory, listCategories, type Category } from '@/modules/categories';
+import {
+  NOTIFICATION_PERMISSION_ERROR_MESSAGE,
+  describeDeliveryMode,
+  getReminderDiagnostics,
+  reconcileReminders,
+  requestExactAlarmPermission,
+  requestNotificationPermission,
+  type ReminderDiagnostics,
+} from '@/modules/notifications';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -79,6 +88,9 @@ export default function SettingsScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<ReminderDiagnostics | null>(null);
+  const [reminderBusy, setReminderBusy] = useState(false);
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
@@ -90,11 +102,60 @@ export default function SettingsScreen() {
     }
   }, []);
 
+  const refreshDiagnostics = useCallback(async () => {
+    try {
+      setDiagnostics(await getReminderDiagnostics());
+    } catch {
+      setDiagnostics(null);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       reload();
-    }, [reload]),
+      void refreshDiagnostics();
+    }, [reload, refreshDiagnostics]),
   );
+
+  const handleRequestPermission = async () => {
+    setReminderBusy(true);
+    try {
+      const state = await requestNotificationPermission();
+      if (state.granted) {
+        await reconcileReminders();
+        setReminderMessage(null);
+      } else {
+        setReminderMessage(NOTIFICATION_PERMISSION_ERROR_MESSAGE);
+      }
+      await refreshDiagnostics();
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  const handleRequestExactAlarm = async () => {
+    setReminderBusy(true);
+    try {
+      await requestExactAlarmPermission();
+      await reconcileReminders();
+      await refreshDiagnostics();
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  const handleReschedule = async () => {
+    setReminderBusy(true);
+    try {
+      const result = await reconcileReminders();
+      setReminderMessage(
+        result.permissionGranted ? null : NOTIFICATION_PERMISSION_ERROR_MESSAGE,
+      );
+      await refreshDiagnostics();
+    } finally {
+      setReminderBusy(false);
+    }
+  };
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -129,6 +190,89 @@ export default function SettingsScreen() {
           Réglages
         </Text>
         <ThemeToggle />
+      </View>
+
+      <View
+        style={[
+          styles.remindersCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Rappels locaux</Text>
+        {diagnostics ? (
+          <>
+            <Text
+              style={[
+                styles.reminderStatus,
+                { color: diagnostics.permission.granted ? colors.primary : colors.danger },
+              ]}
+            >
+              {diagnostics.permission.granted
+                ? 'Notifications autorisées.'
+                : 'Notifications refusées ou indisponibles.'}
+            </Text>
+            <Text style={[styles.reminderHint, { color: colors.textMuted }]}>
+              {describeDeliveryMode(diagnostics.deliveryMode)}
+            </Text>
+            <Text style={[styles.reminderHint, { color: colors.textMuted }]}>
+              {diagnostics.scheduledCount === 0
+                ? 'Aucun rappel programmé.'
+                : `${diagnostics.scheduledCount} rappel${diagnostics.scheduledCount > 1 ? 's' : ''} programmé${diagnostics.scheduledCount > 1 ? 's' : ''}.`}
+            </Text>
+            {!diagnostics.exactAlarmGranted ? (
+              <Button
+                title="Autoriser les alarmes exactes"
+                variant="secondary"
+                onPress={() => void handleRequestExactAlarm()}
+                disabled={reminderBusy}
+                style={styles.reminderButton}
+              />
+            ) : null}
+          </>
+        ) : (
+          <Text style={[styles.reminderHint, { color: colors.textMuted }]}>
+            État des rappels indisponible pour le moment.
+          </Text>
+        )}
+
+        {diagnostics && !diagnostics.permission.granted ? (
+          <View style={[styles.permissionError, { backgroundColor: colors.dangerSoft }]}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.permissionErrorText, { color: colors.danger }]}
+            >
+              {NOTIFICATION_PERMISSION_ERROR_MESSAGE}
+            </Text>
+          </View>
+        ) : null}
+
+        {reminderMessage ? (
+          <View style={[styles.permissionError, { backgroundColor: colors.dangerSoft }]}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.permissionErrorText, { color: colors.danger }]}
+            >
+              {reminderMessage}
+            </Text>
+          </View>
+        ) : null}
+
+        {diagnostics && !diagnostics.permission.granted ? (
+          <Button
+            title="Autoriser les notifications"
+            onPress={() => void handleRequestPermission()}
+            disabled={reminderBusy}
+            style={styles.reminderButton}
+          />
+        ) : null}
+
+        <Button
+          title="Replanifier les rappels"
+          variant="secondary"
+          onPress={() => void handleReschedule()}
+          disabled={reminderBusy}
+          style={styles.reminderButton}
+        />
       </View>
 
       <View style={styles.sectionHeader}>
@@ -300,5 +444,34 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     alignSelf: 'flex-start',
+  },
+  remindersCard: {
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    gap: spacing.sm,
+  },
+  reminderStatus: {
+    fontSize: typography.body,
+    fontWeight: '700',
+  },
+  reminderHint: {
+    fontSize: typography.small,
+    lineHeight: 20,
+  },
+  reminderButton: {
+    marginTop: spacing.xs,
+  },
+  permissionError: {
+    marginTop: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radius.md,
+  },
+  permissionErrorText: {
+    fontSize: typography.small,
+    fontWeight: '600',
+    lineHeight: 20,
   },
 });

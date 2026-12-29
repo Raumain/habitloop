@@ -12,6 +12,8 @@ export interface TaskInput {
   dueDate: string; // date locale au format AAAA-MM-JJ
   criticality: TaskCriticality;
   categoryId: string | null;
+  reminderEnabled: boolean;
+  reminderTime: string | null;
 }
 
 export interface TaskDraft {
@@ -19,6 +21,8 @@ export interface TaskDraft {
   dueDate: string; // date locale au format AAAA-MM-JJ (le formulaire convertit la saisie JJ/MM/AAAA via frenchDateToIso)
   criticality: TaskCriticality;
   categoryId: string | null;
+  reminderEnabled?: boolean;
+  reminderTime?: string | null;
 }
 
 export interface Task extends TaskInput {
