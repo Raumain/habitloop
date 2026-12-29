@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -49,7 +48,6 @@ export function SwipeToDelete({
             testID="swipe-delete-action"
             onPress={() => {
               swipeableMethods.close();
-              void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
               onDelete();
             }}
             style={({ pressed }) => [

@@ -72,7 +72,7 @@ export function TodayItemCard({
   return (
     <SwipeToDelete kind={item.kind} itemName={item.name} disabled={busy} onDelete={onDelete}>
       <Pressable
-          accessibilityRole="checkbox"
+        accessibilityRole="checkbox"
         accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
         accessibilityHint={ITEM_CARD_HINT}
         accessibilityState={{ checked: item.completed, disabled: busy }}
@@ -100,44 +100,44 @@ export function TodayItemCard({
           },
         ]}
       >
-      <View
-        style={[
-          styles.statusDot,
-          {
-            borderColor: item.completed ? colors.primary : colors.border,
-            backgroundColor: item.completed ? colors.primary : colors.surface,
-          },
-        ]}
-      >
-        {item.completed ? (
-          <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
-        ) : null}
-      </View>
-
-      <View style={styles.content}>
-        <View style={styles.nameRow}>
-          <Text
-            numberOfLines={2}
-            style={[
-              styles.name,
-              {
-                color: item.completed ? colors.textMuted : colors.text,
-                textDecorationLine: item.completed ? 'line-through' : 'none',
-              },
-            ]}
-          >
-            {item.name}
-          </Text>
-          <View style={[styles.badge, { backgroundColor: badge.background }]}>
-            <Text style={[styles.badgeLabel, { color: badge.text }]}>
-              {CRITICALITY_LABELS[item.criticality]}
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.statusDot,
+            {
+              borderColor: item.completed ? colors.primary : colors.border,
+              backgroundColor: item.completed ? colors.primary : colors.surface,
+            },
+          ]}
+        >
+          {item.completed ? (
+            <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
+          ) : null}
         </View>
-        <Text numberOfLines={2} style={[styles.meta, { color: colors.textMuted }]}>
-          {metaParts.join(' · ')}
-        </Text>
-      </View>
+
+        <View style={styles.content}>
+          <View style={styles.nameRow}>
+            <Text
+              numberOfLines={2}
+              style={[
+                styles.name,
+                {
+                  color: item.completed ? colors.textMuted : colors.text,
+                  textDecorationLine: item.completed ? 'line-through' : 'none',
+                },
+              ]}
+            >
+              {item.name}
+            </Text>
+            <View style={[styles.badge, { backgroundColor: badge.background }]}>
+              <Text style={[styles.badgeLabel, { color: badge.text }]}>
+                {CRITICALITY_LABELS[item.criticality]}
+              </Text>
+            </View>
+          </View>
+          <Text numberOfLines={2} style={[styles.meta, { color: colors.textMuted }]}>
+            {metaParts.join(' · ')}
+          </Text>
+        </View>
       </Pressable>
     </SwipeToDelete>
   );

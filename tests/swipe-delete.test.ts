@@ -52,7 +52,6 @@ describe('composant de glissement vers la gauche', () => {
     expect(source).toContain('onPress');
     expect(source).toContain('onDelete()');
     expect(source).toContain('swipeableMethods.close()');
-    expect(source).toContain('Haptics.notificationAsync');
   });
 
   test('respecte l’état désactivé et reste local', () => {
