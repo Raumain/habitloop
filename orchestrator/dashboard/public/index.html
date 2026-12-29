@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HabitLoop — Suivi d'implémentation</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand">
+        <h1>HabitLoop — Suivi d'implémentation</h1>
+        <div class="meta">
+          <span id="run-status" class="badge status-pending">inconnu</span>
+          <span id="run-model" class="muted"></span>
+          <span id="server-time" class="muted"></span>
+        </div>
+      </div>
+      <div class="progress-box">
+        <div class="progress-label">
+          <span id="progress-text">0 / 0 stories terminées</span>
+          <span id="progress-pct">0 %</span>
+        </div>
+        <div class="progress"><div id="progress-bar" class="progress-bar" style="width: 0%"></div></div>
+      </div>
+      <div class="topbar-actions">
+        <button id="toggle-refresh" type="button" class="btn" aria-pressed="true">Auto-refresh : activé</button>
+      </div>
+    </div>
+    <div id="net-error" class="net-error hidden" role="alert"></div>
+  </header>
+
+  <main class="layout">
+    <section class="panel stories-panel" aria-label="Liste des stories">
+      <h2>Stories</h2>
+      <ul id="stories-list" class="stories-list"></ul>
+      <p id="stories-empty" class="empty hidden">Aucune story dans état.json pour le moment.</p>
+    </section>
+
+    <section class="panel detail-panel" aria-label="Détail de la story">
+      <div id="detail-empty" class="empty">Sélectionne une story à gauche pour voir son détail et ses logs.</div>
+      <div id="detail" class="hidden">
+        <div class="detail-head">
+          <h2 id="detail-title"></h2>
+          <span id="detail-status" class="badge"></span>
+        </div>
+        <dl id="detail-meta" class="meta-grid"></dl>
+        <div id="detail-error" class="detail-error hidden"></div>
+        <div class="log-controls">
+          <div id="attempts" class="attempts" role="group" aria-label="Tentatives"></div>
+          <label class="check"><input type="checkbox" id="toggle-stderr"> stderr</label>
+          <label class="check"><input type="checkbox" id="toggle-raw"> JSON brut</label>
+        </div>
+        <div id="log-viewer" class="log-viewer" tabindex="0" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Dashboard local HabitLoop — lit <code>orchestrator/run/state.json</code> et <code>orchestrator/run/logs/</code>, rafraîchissement toutes les 2,5 s.</span>
+  </footer>
+</body>
+</html>
