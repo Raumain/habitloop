@@ -19,6 +19,7 @@ import {
   type HeatmapSummary,
 } from '@/modules/stats';
 import { getStreakSummary, type StreakSummary } from '@/modules/streaks';
+import { useUndoStore } from '@/store/undo-store';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -50,6 +51,7 @@ export default function StatsScreen() {
     }
   });
   const [loadError, setLoadError] = useState<string | null>(null);
+  const undoRevision = useUndoStore((state) => state.revision);
 
   const reload = useCallback(() => {
     try {
@@ -74,8 +76,10 @@ export default function StatsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Recharge aussi après une annulation de suppression (signal undoRevision).
+      void undoRevision;
       reload();
-    }, [reload]),
+    }, [reload, undoRevision]),
   );
 
   const percent = summary ? Math.round(summary.progress * 100) : 0;
@@ -336,6 +340,11 @@ export default function StatsScreen() {
               tâches à échéance ce jour-là sont cochées ; une journée sans rien de dû compte
               comme complète. Une habitude ne compte que sur ses jours planifiés, et un jour non
               planifié est neutre.
+            </Text>
+            <Text style={[styles.noteText, { color: colors.textMuted }]}>
+              Supprimer une entrée retire l’XP gagnée pour ses complétions et recalcule le niveau,
+              la heatmap, les statistiques et les séries ; annuler la suppression restaure
+              l’entrée et sa progression.
             </Text>
             <Text style={[styles.noteText, { color: colors.textMuted }]}>
               Le calcul est effectué localement sur l’appareil, sans réseau.

@@ -9,6 +9,7 @@ import { HabitCard } from '@/components/habit-card';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { listHabits, type Habit } from '@/modules/habits';
 import { listCompletedHabitIds, toggleTodayItemCompleted } from '@/modules/today';
+import { useUndoStore } from '@/store/undo-store';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -21,6 +22,7 @@ export default function HabitListScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const undoRevision = useUndoStore((state) => state.revision);
 
   const reload = useCallback(() => {
     try {
@@ -36,8 +38,10 @@ export default function HabitListScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Recharge aussi après une annulation de suppression (signal undoRevision).
+      void undoRevision;
       reload();
-    }, [reload]),
+    }, [reload, undoRevision]),
   );
 
   const goBack = () => {

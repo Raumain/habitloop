@@ -5,6 +5,7 @@ import {
   getHabitRowById,
   insertHabitRow,
   listHabitRows,
+  restoreHabitRow,
   softDeleteHabitRow,
   updateHabitRow,
 } from '@/db/repositories/habits';
@@ -101,9 +102,27 @@ export function updateHabit(id: string, draft: HabitDraft): Habit {
 }
 
 export function deleteHabit(id: string): void {
+  // Suppression logique : l'habitude disparaît des listes mais ses complétions
+  // restent en base (historique/export). Elles sont exclues du calcul actif de
+  // l'XP, de la heatmap, des statistiques et des séries tant que l'habitude
+  // reste supprimée.
   const row = softDeleteHabitRow(id, Date.now());
   if (!row) {
     throw new Error('Habitude introuvable.');
   }
   void removeReminderForItem('habit', id).catch(() => undefined);
+}
+
+/**
+ * Annule la suppression d'une habitude : elle réapparaît et l'XP, la heatmap,
+ * les statistiques et les séries sont recalculées avec ses complétions.
+ */
+export function restoreHabit(id: string): Habit {
+  const row = restoreHabitRow(id, Date.now());
+  if (!row) {
+    throw new Error('Habitude introuvable.');
+  }
+  const habit = rowToHabit(row);
+  void refreshReminderForItem('habit', habit.id).catch(() => undefined);
+  return habit;
 }

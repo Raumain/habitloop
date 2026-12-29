@@ -27,6 +27,7 @@ import {
   createHabitFormDefaults,
   deleteHabit,
   getHabitById,
+  restoreHabit,
   updateHabit,
   validateHabitInput,
   type HabitDraft,
@@ -39,6 +40,7 @@ import {
   NOTIFICATION_PERMISSION_DENIED_HINT,
   requestNotificationPermission,
 } from '@/modules/notifications';
+import { useUndoStore } from '@/store/undo-store';
 import { spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -66,6 +68,7 @@ export default function HabitFormScreen() {
   const habitId = typeof params.id === 'string' ? params.id : '';
   const isNew = habitId === 'new';
   const cancelledRef = useRef(false);
+  const offerUndo = useUndoStore((state) => state.offer);
 
   useEffect(
     () => () => {
@@ -209,7 +212,7 @@ export default function HabitFormScreen() {
   const handleDelete = () => {
     Alert.alert(
       'Supprimer l’habitude',
-      'L’habitude sera retirée de votre liste. Son historique est conservé pour les statistiques.',
+      'L’habitude sera retirée de votre liste. L’XP gagnée pour ses complétions est retirée et l’XP totale, le niveau, la heatmap, les statistiques et les séries sont recalculés.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -218,6 +221,16 @@ export default function HabitFormScreen() {
           onPress: () => {
             try {
               deleteHabit(habitId);
+              offerUndo({
+                message: 'Habitude supprimée. Son XP et les statistiques ont été recalculés.',
+                restore: () => {
+                  try {
+                    restoreHabit(habitId);
+                  } catch {
+                    // L'habitude a déjà été restaurée ou n'existe plus.
+                  }
+                },
+              });
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               goBack();
             } catch {

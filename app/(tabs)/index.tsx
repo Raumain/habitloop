@@ -29,6 +29,7 @@ import {
   type TodayItem,
   type TodayItemKind,
 } from '@/modules/today';
+import { useUndoStore } from '@/store/undo-store';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -50,6 +51,7 @@ export default function TodayScreen() {
   const [permissionBusy, setPermissionBusy] = useState(false);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const displayedDayRef = useRef(toLocalIsoDate(new Date()));
+  const undoRevision = useUndoStore((state) => state.revision);
   const todayLabel = formatLongFrenchDate(todayDate);
 
   const reload = useCallback(() => {
@@ -76,6 +78,9 @@ export default function TodayScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // La dépendance à undoRevision recharge immédiatement la liste lorsqu'une
+      // suppression est annulée pendant que l'écran est affiché.
+      void undoRevision;
       reload();
       void refreshPermission();
       const timer = setInterval(() => {
@@ -85,7 +90,7 @@ export default function TodayScreen() {
         }
       }, 30_000);
       return () => clearInterval(timer);
-    }, [reload, refreshPermission]),
+    }, [reload, refreshPermission, undoRevision]),
   );
 
   const handleRequestPermission = async () => {

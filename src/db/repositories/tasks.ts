@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, isNull, lte } from 'drizzle-orm';
 
 import { db } from '../client';
 import { tasks, type NewTaskRow, type TaskRow } from '../schema';
@@ -93,6 +93,25 @@ export function softDeleteTaskRow(
     .update(tasks)
     .set({ deletedAt, updatedAt: deletedAt })
     .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)))
+    .returning()
+    .get();
+  return row ?? null;
+}
+
+/**
+ * Annule une suppression logique : la tâche redevient active et ses
+ * complétions reprennent immédiatement part à l'XP, la heatmap, les
+ * statistiques et les séries.
+ */
+export function restoreTaskRow(
+  id: string,
+  restoredAt: number,
+  database: Database = db,
+): TaskRow | null {
+  const row = database
+    .update(tasks)
+    .set({ deletedAt: null, updatedAt: restoredAt })
+    .where(and(eq(tasks.id, id), isNotNull(tasks.deletedAt)))
     .returning()
     .get();
   return row ?? null;

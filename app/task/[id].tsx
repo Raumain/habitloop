@@ -36,6 +36,7 @@ import {
   formatFrenchDate,
   frenchDateToIso,
   getTaskById,
+  restoreTask,
   todayIsoDate,
   updateTask,
   validateTaskInput,
@@ -43,6 +44,7 @@ import {
   type TaskDraft,
   type TaskFormErrors,
 } from '@/modules/tasks';
+import { useUndoStore } from '@/store/undo-store';
 import { spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -64,6 +66,7 @@ export default function TaskFormScreen() {
   const taskId = typeof params.id === 'string' ? params.id : '';
   const isNew = taskId === 'new';
   const cancelledRef = useRef(false);
+  const offerUndo = useUndoStore((state) => state.offer);
 
   useEffect(
     () => () => {
@@ -211,7 +214,7 @@ export default function TaskFormScreen() {
   const handleDelete = () => {
     Alert.alert(
       'Supprimer la tâche',
-      'La tâche sera définitivement retirée de votre liste. Les complétions déjà enregistrées sont conservées pour vos statistiques.',
+      'La tâche sera retirée de votre liste. L’XP gagnée pour ses complétions est retirée et l’XP totale, le niveau, la heatmap, les statistiques et les séries sont recalculés.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -220,6 +223,16 @@ export default function TaskFormScreen() {
           onPress: () => {
             try {
               deleteTask(taskId);
+              offerUndo({
+                message: 'Tâche supprimée. Son XP et les statistiques ont été recalculés.',
+                restore: () => {
+                  try {
+                    restoreTask(taskId);
+                  } catch {
+                    // La tâche a déjà été restaurée ou n'existe plus.
+                  }
+                },
+              });
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               goBack();
             } catch {

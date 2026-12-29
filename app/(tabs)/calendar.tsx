@@ -35,6 +35,7 @@ import {
   type Category,
 } from '@/modules/categories';
 import { toLocalIsoDate } from '@/modules/tasks';
+import { useUndoStore } from '@/store/undo-store';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -67,6 +68,7 @@ export default function CalendarScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const undoRevision = useUndoStore((state) => state.revision);
 
   const range = useMemo(() => getCalendarRange(view, selectedDate), [view, selectedDate]);
 
@@ -92,6 +94,8 @@ export default function CalendarScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Recharge aussi après une annulation de suppression (signal undoRevision).
+      void undoRevision;
       reload();
       // Recalcule la date du jour et les entrées au retour au premier plan
       // (passage de minuit, reprise de l'application sans changement d'écran).
@@ -101,7 +105,7 @@ export default function CalendarScreen() {
         }
       });
       return () => subscription.remove();
-    }, [reload]),
+    }, [reload, undoRevision]),
   );
 
   const entriesByDate = useMemo(() => groupCalendarEntriesByDate(entries), [entries]);

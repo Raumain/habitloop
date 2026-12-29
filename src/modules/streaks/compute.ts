@@ -1,3 +1,4 @@
+import { filterActiveCompletions } from '../completions/active';
 import { isHabitDueOnDate } from '../habits/schedule';
 import { isValidIsoDate, parseIsoDate, toLocalIsoDate } from '../tasks/validation';
 import type {
@@ -171,8 +172,9 @@ function computeHabitStreak(
  * - une journée sans rien de dû compte comme complète et prolonge la série globale ;
  * - une journée incomplète constate un manquement au passage au jour suivant :
  *   la journée en cours ne casse donc pas encore la série ;
- * - une habitude supprimée conserve son historique : elle reste comptée jusqu'à
- *   la veille de sa suppression, puis sa série est figée.
+ * - les complétions d'une entrée supprimée logiquement ne comptent plus dans
+ *   les séries (l'entrée reste due jusqu'à la veille de sa suppression, ses
+ *   jours non complétés sont donc manqués) ; sa restauration les réactive.
  */
 export function computeStreakSummary({
   habits,
@@ -188,8 +190,10 @@ export function computeStreakSummary({
         Number(a.source.deletedAt !== null) - Number(b.source.deletedAt !== null),
     );
 
+  const activeCompletions = filterActiveCompletions(completions, { habits, tasks });
+
   const completionSet = new Set<string>();
-  for (const completion of completions) {
+  for (const completion of activeCompletions) {
     completionSet.add(
       completionKey(completion.itemType, completion.itemId, completion.completedOn),
     );
@@ -214,7 +218,7 @@ export function computeStreakSummary({
     historyDates.push(task.createdOn);
     historyDates.push(task.source.dueDate);
   }
-  for (const completion of completions) {
+  for (const completion of activeCompletions) {
     historyDates.push(completion.completedOn);
   }
   const validHistoryDates = historyDates

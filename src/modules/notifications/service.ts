@@ -37,6 +37,30 @@ const PERMISSION_REQUESTED_SETTING = 'notifications_permission_requested';
 
 let handlerConfigured = false;
 
+// Sérialise les opérations de rappel par entrée : une suppression puis une
+// annulation rapprochées ne peuvent pas laisser un rappel annulé après
+// sa replanification.
+const itemReminderQueues = new Map<string, Promise<void>>();
+
+function enqueueItemReminder(key: string, operation: () => Promise<void>): Promise<void> {
+  const previous = itemReminderQueues.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(operation);
+  itemReminderQueues.set(key, next);
+  void next.then(
+    () => {
+      if (itemReminderQueues.get(key) === next) {
+        itemReminderQueues.delete(key);
+      }
+    },
+    () => {
+      if (itemReminderQueues.get(key) === next) {
+        itemReminderQueues.delete(key);
+      }
+    },
+  );
+  return next;
+}
+
 export function configureNotificationHandler(): void {
   if (handlerConfigured) {
     return;
@@ -318,7 +342,7 @@ export async function reconcileReminders(now: Date = new Date()): Promise<Reconc
 }
 
 /** Replanifie les rappels d'une seule entrée (création, modification, complétion). */
-export async function refreshReminderForItem(
+async function refreshReminderForItemNow(
   kind: ReminderItemKind,
   itemId: string,
   now: Date = new Date(),
@@ -359,8 +383,18 @@ export async function refreshReminderForItem(
   }
 }
 
+export function refreshReminderForItem(
+  kind: ReminderItemKind,
+  itemId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  return enqueueItemReminder(`${kind}:${itemId}`, () =>
+    refreshReminderForItemNow(kind, itemId, now),
+  );
+}
+
 /** Annule tous les rappels planifiés d'une entrée supprimée ou désactivée. */
-export async function removeReminderForItem(
+async function removeReminderForItemNow(
   kind: ReminderItemKind,
   itemId: string,
 ): Promise<void> {
@@ -369,6 +403,13 @@ export async function removeReminderForItem(
     request.identifier.startsWith(itemPrefix),
   );
   await cancelIdentifiers(existing.map((request) => request.identifier));
+}
+
+export function removeReminderForItem(
+  kind: ReminderItemKind,
+  itemId: string,
+): Promise<void> {
+  return enqueueItemReminder(`${kind}:${itemId}`, () => removeReminderForItemNow(kind, itemId));
 }
 
 /**

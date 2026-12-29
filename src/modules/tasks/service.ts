@@ -8,6 +8,7 @@ import {
   listTaskRows,
   listTaskRowsBetween,
   listTaskRowsDueOnOrBefore,
+  restoreTaskRow,
   softDeleteTaskRow,
   updateTaskRow,
 } from '@/db/repositories/tasks';
@@ -122,10 +123,26 @@ export function deleteTask(id: string): void {
     throw new Error('Tâche introuvable.');
   }
   // Suppression logique : la tâche disparaît des listes mais son historique
-  // (date d'échéance incluse) reste conservé pour les séries et l'XP cumulée.
+  // (date d'échéance et complétions) reste en base pour l'export. Ses
+  // complétions sont exclues du calcul actif de l'XP, de la heatmap, des
+  // statistiques et des séries tant qu'elle reste supprimée.
   const deleted = softDeleteTaskRow(id, Date.now());
   if (!deleted) {
     throw new Error('Tâche introuvable.');
   }
   void removeReminderForItem('task', id).catch(() => undefined);
+}
+
+/**
+ * Annule la suppression d'une tâche : elle réapparaît et l'XP, la heatmap,
+ * les statistiques et les séries sont recalculées avec ses complétions.
+ */
+export function restoreTask(id: string): Task {
+  const row = restoreTaskRow(id, Date.now());
+  if (!row) {
+    throw new Error('Tâche introuvable.');
+  }
+  const task = rowToTask(row);
+  void refreshReminderForItem('task', task.id).catch(() => undefined);
+  return task;
 }

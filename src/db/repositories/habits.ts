@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import { db } from '../client';
 import { habits, type HabitRow, type NewHabitRow } from '../schema';
@@ -70,6 +70,25 @@ export function softDeleteHabitRow(id: string, deletedAt: number, database: Data
     .update(habits)
     .set({ deletedAt, updatedAt: deletedAt })
     .where(and(eq(habits.id, id), isNull(habits.deletedAt)))
+    .returning()
+    .get();
+  return row ?? null;
+}
+
+/**
+ * Annule une suppression logique : l'habitude redevient active et ses
+ * complétions reprennent immédiatement part à l'XP, la heatmap, les
+ * statistiques et les séries.
+ */
+export function restoreHabitRow(
+  id: string,
+  restoredAt: number,
+  database: Database = db,
+): HabitRow | null {
+  const row = database
+    .update(habits)
+    .set({ deletedAt: null, updatedAt: restoredAt })
+    .where(and(eq(habits.id, id), isNotNull(habits.deletedAt)))
     .returning()
     .get();
   return row ?? null;

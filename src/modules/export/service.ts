@@ -6,6 +6,7 @@ import {
   replaceBackupRows,
   type BackupReplaceCounts,
 } from '@/db/repositories/backup';
+import { filterActiveCompletions } from '@/modules/completions';
 import { computeGamificationSummary } from '@/modules/gamification';
 import { reconcileReminders } from '@/modules/notifications';
 import { getStreakSummary } from '@/modules/streaks';
@@ -61,9 +62,13 @@ export function buildSnapshotFromDatabase(): ExportSnapshot {
 /** Construit le document d'export complet (données + XP/niveau + séries). */
 export function exportPayload(): ExportDocument {
   const snapshot = buildSnapshotFromDatabase();
+  const activeCompletions = filterActiveCompletions(snapshot.completions, {
+    habits: snapshot.habits,
+    tasks: snapshot.tasks,
+  });
   return buildExportDocument({
     snapshot,
-    gamification: computeGamificationSummary(snapshot.completions),
+    gamification: computeGamificationSummary(activeCompletions),
     streaks: getStreakSummary(),
   });
 }
