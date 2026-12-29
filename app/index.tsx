@@ -248,6 +248,21 @@ export default function TodayScreen() {
           >
             <Text style={[styles.navLabel, { color: colors.text }]}>Tâches</Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Voir les statistiques"
+            onPress={() => router.push('/stats')}
+            style={({ pressed }) => [
+              styles.navButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.navLabel, { color: colors.text }]}>Stats</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -379,10 +394,12 @@ const styles = StyleSheet.create({
   },
   navRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   navButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     minHeight: 40,
     borderRadius: radius.pill,
     borderWidth: 1,

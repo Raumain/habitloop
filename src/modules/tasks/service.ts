@@ -1,9 +1,7 @@
 import * as Crypto from 'expo-crypto';
 
-import { db } from '@/db/client';
 import type { TaskRow } from '@/db/schema';
 import { listCategoryRows } from '@/db/repositories/categories';
-import { deleteCompletionRowsByItem } from '@/db/repositories/completions';
 import {
   deleteTaskRow,
   getTaskRowById,
@@ -123,9 +121,8 @@ export function deleteTask(id: string): void {
   if (!existing) {
     throw new Error('Tâche introuvable.');
   }
-  db.transaction((tx) => {
-    deleteCompletionRowsByItem('task', id, tx);
-    deleteTaskRow(id, tx);
-  });
+  // Les complétions de la tâche sont conservées : l'XP cumulée et l'historique
+  // des statistiques ne doivent pas diminuer quand une tâche est supprimée.
+  deleteTaskRow(id);
   void removeReminderForItem('task', id).catch(() => undefined);
 }

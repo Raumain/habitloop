@@ -5,6 +5,14 @@ import { completions, type CompletionRow, type NewCompletionRow } from '../schem
 
 type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+export function listCompletionRows(database: Database = db): CompletionRow[] {
+  return database
+    .select()
+    .from(completions)
+    .orderBy(asc(completions.completedOn), asc(completions.itemId))
+    .all();
+}
+
 export function listCompletionRowsByDate(
   completedOn: string,
   database: Database = db,
@@ -86,13 +94,3 @@ export function deleteCompletionRow(
   return row ?? null;
 }
 
-export function deleteCompletionRowsByItem(
-  itemType: CompletionRow['itemType'],
-  itemId: string,
-  database: Database = db,
-): void {
-  database
-    .delete(completions)
-    .where(and(eq(completions.itemType, itemType), eq(completions.itemId, itemId)))
-    .run();
-}
