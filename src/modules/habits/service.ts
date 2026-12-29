@@ -108,5 +108,8 @@ export function updateHabit(id: string, draft: HabitDraft): Habit {
 }
 
 export function deleteHabit(id: string): void {
-  softDeleteHabitRow(id, Date.now());
+  const row = softDeleteHabitRow(id, Date.now());
+  if (!row) {
+    throw new Error('Habitude introuvable.');
+  }
 }

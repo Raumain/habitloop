@@ -7,6 +7,9 @@ import {
   type ScheduleType,
 } from './types';
 
+// Les fonctions de validation et de description sont volontairement sans dépendance native
+// pour rester testables hors appareil.
+
 export const MAX_HABIT_NAME_LENGTH = 100;
 
 export interface HabitFormErrors {
@@ -106,16 +109,5 @@ export function validateHabitInput(draft: HabitDraft): HabitValidationResult {
       scheduleType: draft.scheduleType,
       fixedTime,
     },
-  };
-}
-
-export function normalizeHabitInput(input: HabitInput): HabitInput {
-  return {
-    name: input.name.trim(),
-    recurrenceType: input.recurrenceType,
-    weekdays: input.recurrenceType === 'weekly' ? [...input.weekdays].sort((a, b) => a - b) : [],
-    monthlyDay: input.recurrenceType === 'monthly' ? input.monthlyDay : null,
-    scheduleType: input.scheduleType,
-    fixedTime: input.scheduleType === 'fixed_time' ? input.fixedTime : null,
   };
 }

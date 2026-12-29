@@ -9,11 +9,16 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { db } from '@/db/client';
 import migrations from '@/db/migrations';
 import { spacing, typography, palettes } from '@/theme/tokens';
-import { ThemeHydrator } from '@/theme/theme-provider';
+import { ThemeHydrator, useTheme } from '@/theme/theme-provider';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Le splash peut déjà être masqué lors d'un rechargement rapide.
 });
+
+function ThemedStatusBar() {
+  const { mode } = useTheme();
+  return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
+}
 
 export default function RootLayout() {
   const { success, error } = useMigrations(db, migrations);
@@ -46,8 +51,8 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="auto" />
       <ThemeHydrator />
+      <ThemedStatusBar />
       <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="habit/[id]" />

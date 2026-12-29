@@ -102,12 +102,19 @@ export default function HabitFormScreen() {
     }
   };
 
+  const clearError = (field: keyof HabitFormErrors) => {
+    setErrors((current) =>
+      current[field] === undefined ? current : { ...current, [field]: undefined },
+    );
+  };
+
   const toggleWeekday = (day: number) => {
     setWeekdays((current) =>
       current.includes(day)
         ? current.filter((value) => value !== day)
         : [...current, day].sort((a, b) => a - b),
     );
+    clearError('weekdays');
   };
 
   const handleSave = () => {
@@ -220,7 +227,10 @@ export default function HabitFormScreen() {
             <TextField
               label="Nom de l’habitude"
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => {
+                setName(value);
+                clearError('name');
+              }}
               placeholder="Ex. Boire de l’eau"
               maxLength={100}
               error={errors.name}
@@ -233,7 +243,12 @@ export default function HabitFormScreen() {
               value={recurrenceType}
               onChange={(value) => {
                 setRecurrenceType(value);
-                setErrors((current) => ({ ...current, weekdays: undefined, monthlyDay: undefined }));
+                setErrors((current) => ({
+                  ...current,
+                  recurrenceType: undefined,
+                  weekdays: undefined,
+                  monthlyDay: undefined,
+                }));
               }}
               error={errors.recurrenceType}
             />
@@ -246,7 +261,10 @@ export default function HabitFormScreen() {
               <TextField
                 label="Jour du mois"
                 value={monthlyDay}
-                onChangeText={(value) => setMonthlyDay(value.replace(/\D/g, '').slice(0, 2))}
+                onChangeText={(value) => {
+                  setMonthlyDay(value.replace(/\D/g, '').slice(0, 2));
+                  clearError('monthlyDay');
+                }}
                 placeholder="1 à 31"
                 keyboardType="number-pad"
                 maxLength={2}
@@ -261,7 +279,11 @@ export default function HabitFormScreen() {
               value={scheduleType}
               onChange={(value) => {
                 setScheduleType(value);
-                setErrors((current) => ({ ...current, fixedTime: undefined }));
+                setErrors((current) => ({
+                  ...current,
+                  scheduleType: undefined,
+                  fixedTime: undefined,
+                }));
               }}
               error={errors.scheduleType}
             />
@@ -270,7 +292,10 @@ export default function HabitFormScreen() {
               <TextField
                 label="Heure fixe"
                 value={fixedTime}
-                onChangeText={(value) => setFixedTime(formatTimeInput(value))}
+                onChangeText={(value) => {
+                  setFixedTime(formatTimeInput(value));
+                  clearError('fixedTime');
+                }}
                 placeholder="08:00"
                 keyboardType="number-pad"
                 maxLength={5}

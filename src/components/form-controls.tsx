@@ -12,6 +12,15 @@ import { useTheme } from '@/theme/theme-provider';
 import { WEEKDAYS } from '@/modules/habits/types';
 
 export function formatTimeInput(raw: string): string {
+  const colonIndex = raw.indexOf(':');
+  if (colonIndex >= 0) {
+    const head = raw.slice(0, colonIndex).replace(/\D/g, '').slice(0, 2);
+    const tail = raw.slice(colonIndex + 1).replace(/\D/g, '').slice(0, 2);
+    if (head.length === 0) {
+      return tail;
+    }
+    return `${head.padStart(2, '0')}:${tail}`;
+  }
   const digits = raw.replace(/\D/g, '').slice(0, 4);
   if (digits.length <= 2) {
     return digits;

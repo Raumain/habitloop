@@ -79,7 +79,7 @@ status: done
 
 1. Écrire `src/modules/habits/types.ts` (`RecurrenceType`, `ScheduleType`, `Criticality`, `HabitInput`, `Habit`, constantes `WEEKDAYS`).
 2. Écrire `src/modules/habits/validation.ts` : nom obligatoire (1–100 caractères), récurrence parmi `daily|weekly|monthly`, hebdomadaire avec au moins un jour 1–7, mensuelle avec jour 1–31, créneau `day|fixed_time`, heure fixe `HH:MM` valide (00:00–23:59), erreurs en français par champ.
-3. Écrire `src/modules/habits/describe.ts` (libellés français de récurrence et de créneau) et `src/modules/habits/schedule.ts` (`isHabitDueOnDate` avec repli dernier jour du mois, `normalizeHabitInput`).
+3. Écrire `src/modules/habits/describe.ts` (libellés français de récurrence et de créneau) et `src/modules/habits/schedule.ts` (`isHabitDueOnDate` avec repli dernier jour du mois).
 4. Écrire `src/modules/habits/service.ts` (façade création/mise à jour/lecture/liste/suppression appelant le repository et la validation) et `src/modules/habits/index.ts`.
 5. Écrire `tests/validation.test.ts` et `tests/schedule.test.ts` (bun test) couvrant cas heureux et cas limites.
 
