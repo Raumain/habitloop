@@ -145,3 +145,13 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - À la sélection d’un type, l’onglet correspondant de l’accueil devient actif : après enregistrement, le retour (`router.back()`) ramène sur l’accueil avec l’élément créé visible (rechargement au focus). Les formulaires de création proposent aussi un bouton « Annuler » explicite, en plus du retour, et n’écrivent rien tant que l’enregistrement n’a pas lieu.
 - Aucune requête réseau ajoutée : les créations passent par les services et repositories SQLite existants et sont conservées localement sur l’appareil.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #14 — Compléter au tap et modifier par appui long
+
+- Sur l’accueil (`app/(tabs)/index.tsx` via `src/components/today-item-card.tsx`), l’écran Tâches (`app/tasks.tsx` via `src/components/task-card.tsx`) et l’écran Habitudes (`app/habits.tsx` via `src/components/habit-card.tsx`), un tap n’importe où sur la carte complète ou décoche l’élément, avec retour visuel optimiste immédiat et retour haptique ; un re-tap décoche.
+- Un appui long sur la carte ouvre le formulaire de modification de l’élément sans le compléter (`onPress` + `onLongPress` sur un unique `Pressable` racine, `delayLongPress` 450 ms ; `onPress` n’est pas déclenché après `onLongPress`).
+- Plus de case dédiée : toute la carte est une cible unique (un seul `Pressable` par carte, aucune case ni `Pressable` imbriqué) ; la pastille `✓` est purement visuelle.
+- L’action « Modifier » reste accessible aux lecteurs d’écran via les actions d’accessibilité dédiées (« Cocher »/« Décocher » et « Modifier »), décrites dans le module pur `src/modules/today/interaction.ts` et branchées via `accessibilityActions` + `onAccessibilityAction` ; l’indication d’usage est « Tapez pour cocher ou décocher, appui long pour modifier ».
+- Les écrans Tâches et Habitudes lisent l’état complété depuis le module `today` (`listTaskCompletionStates`, `listCompletedHabitIds`) et persistent chaque bascule via `toggleTodayItemCompleted` (table `completions`), ce qui garde la cohérence avec le calendrier, la heatmap, les statistiques, l’XP et les séries ; les erreurs de mise à jour sont affichées dans une carte d’erreur thémée.
+- État local et hors ligne uniquement, aucune requête réseau : les complétions sont stockées dans SQLite local et relues au retour sur chaque écran (rechargement au focus).
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

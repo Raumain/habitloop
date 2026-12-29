@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -6,13 +7,22 @@ import {
   type Task,
   type TaskCriticality,
 } from '@/modules/tasks';
+import {
+  ITEM_CARD_HINT,
+  buildItemCardAccessibilityActions,
+  buildItemToggleLabel,
+  resolveItemCardAction,
+} from '@/modules/today';
 import { radius, spacing, typography, type ThemeColors } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
 interface TaskCardProps {
   task: Task;
   categoryName: string;
-  onPress: () => void;
+  completed: boolean;
+  busy?: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
 }
 
 function criticalityColors(
@@ -28,29 +38,94 @@ function criticalityColors(
   return { text: colors.textMuted, background: colors.surfaceMuted };
 }
 
-export function TaskCard({ task, categoryName, onPress }: TaskCardProps) {
+export function TaskCard({
+  task,
+  categoryName,
+  completed,
+  busy = false,
+  onToggle,
+  onEdit,
+}: TaskCardProps) {
   const { colors } = useTheme();
   const criticality = criticalityColors(task.criticality, colors);
+  const summary = `Échéance : ${describeTaskDueDate(task.dueDate)} · ${categoryName}`;
+  const accessibilityLabel = `${buildItemToggleLabel(task.name, completed)}, ${describeCriticality(
+    task.criticality,
+  )}, ${summary}`;
+
+  const handleToggle = () => {
+    if (busy) {
+      return;
+    }
+    void Haptics.selectionAsync();
+    onToggle();
+  };
+
+  const handleEdit = () => {
+    if (busy) {
+      return;
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onEdit();
+  };
+
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Modifier ${task.name}`}
-      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={ITEM_CARD_HINT}
+      accessibilityState={{ checked: completed, disabled: busy }}
+      accessibilityActions={buildItemCardAccessibilityActions(completed)}
+      onAccessibilityAction={(event) => {
+        const action = resolveItemCardAction(event.nativeEvent.actionName);
+        if (action === 'toggle') {
+          handleToggle();
+        } else if (action === 'edit') {
+          handleEdit();
+        }
+      }}
+      disabled={busy}
+      delayLongPress={450}
+      onPress={handleToggle}
+      onLongPress={handleEdit}
       style={({ pressed }) => [
         styles.card,
         {
           backgroundColor: colors.surface,
           borderColor: task.criticality === 'urgent' ? colors.danger : colors.border,
-          opacity: pressed ? 0.85 : 1,
+          opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         },
       ]}
     >
+      <View
+        style={[
+          styles.statusDot,
+          {
+            borderColor: completed ? colors.primary : colors.border,
+            backgroundColor: completed ? colors.primary : colors.surface,
+          },
+        ]}
+      >
+        {completed ? (
+          <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
+        ) : null}
+      </View>
       <View style={styles.content}>
-        <Text numberOfLines={2} style={[styles.name, { color: colors.text }]}>
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.name,
+            {
+              color: completed ? colors.textMuted : colors.text,
+              textDecorationLine: completed ? 'line-through' : 'none',
+            },
+          ]}
+        >
           {task.name}
         </Text>
         <Text numberOfLines={1} style={[styles.summary, { color: colors.textMuted }]}>
-          Échéance : {describeTaskDueDate(task.dueDate)} · {categoryName}
+          {summary}
         </Text>
       </View>
       <View style={[styles.badge, { backgroundColor: criticality.background }]}>
@@ -58,7 +133,6 @@ export function TaskCard({ task, categoryName, onPress }: TaskCardProps) {
           {describeCriticality(task.criticality)}
         </Text>
       </View>
-      <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
     </Pressable>
   );
 }
@@ -71,6 +145,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.sm,
+  },
+  statusDot: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkmark: {
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: '800',
   },
   content: {
     flex: 1,
@@ -91,9 +178,5 @@ const styles = StyleSheet.create({
   badgeLabel: {
     fontSize: typography.tiny,
     fontWeight: '700',
-  },
-  chevron: {
-    fontSize: 26,
-    fontWeight: '400',
   },
 });

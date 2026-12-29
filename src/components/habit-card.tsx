@@ -1,39 +1,110 @@
+import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeHabitSummary, type Habit } from '@/modules/habits';
+import {
+  ITEM_CARD_HINT,
+  buildItemCardAccessibilityActions,
+  buildItemToggleLabel,
+  resolveItemCardAction,
+} from '@/modules/today';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
 interface HabitCardProps {
   habit: Habit;
-  onPress: () => void;
+  completed: boolean;
+  busy?: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
 }
 
-export function HabitCard({ habit, onPress }: HabitCardProps) {
+export function HabitCard({
+  habit,
+  completed,
+  busy = false,
+  onToggle,
+  onEdit,
+}: HabitCardProps) {
   const { colors } = useTheme();
+  const summary = describeHabitSummary(habit);
+  const accessibilityLabel = `${buildItemToggleLabel(habit.name, completed)}, ${summary}`;
+
+  const handleToggle = () => {
+    if (busy) {
+      return;
+    }
+    void Haptics.selectionAsync();
+    onToggle();
+  };
+
+  const handleEdit = () => {
+    if (busy) {
+      return;
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onEdit();
+  };
+
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Modifier ${habit.name}`}
-      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={ITEM_CARD_HINT}
+      accessibilityState={{ checked: completed, disabled: busy }}
+      accessibilityActions={buildItemCardAccessibilityActions(completed)}
+      onAccessibilityAction={(event) => {
+        const action = resolveItemCardAction(event.nativeEvent.actionName);
+        if (action === 'toggle') {
+          handleToggle();
+        } else if (action === 'edit') {
+          handleEdit();
+        }
+      }}
+      disabled={busy}
+      delayLongPress={450}
+      onPress={handleToggle}
+      onLongPress={handleEdit}
       style={({ pressed }) => [
         styles.card,
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
-          opacity: pressed ? 0.85 : 1,
+          opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         },
       ]}
     >
+      <View
+        style={[
+          styles.statusDot,
+          {
+            borderColor: completed ? colors.primary : colors.border,
+            backgroundColor: completed ? colors.primary : colors.surface,
+          },
+        ]}
+      >
+        {completed ? (
+          <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
+        ) : null}
+      </View>
       <View style={styles.content}>
-        <Text numberOfLines={2} style={[styles.name, { color: colors.text }]}>
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.name,
+            {
+              color: completed ? colors.textMuted : colors.text,
+              textDecorationLine: completed ? 'line-through' : 'none',
+            },
+          ]}
+        >
           {habit.name}
         </Text>
         <Text numberOfLines={2} style={[styles.summary, { color: colors.textMuted }]}>
-          {describeHabitSummary(habit)}
+          {summary}
         </Text>
       </View>
-      <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
     </Pressable>
   );
 }
@@ -47,6 +118,19 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  statusDot: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkmark: {
+    fontSize: 17,
+    lineHeight: 20,
+    fontWeight: '800',
+  },
   content: {
     flex: 1,
     gap: spacing.xs,
@@ -57,9 +141,5 @@ const styles = StyleSheet.create({
   },
   summary: {
     fontSize: typography.small,
-  },
-  chevron: {
-    fontSize: 26,
-    fontWeight: '400',
   },
 });

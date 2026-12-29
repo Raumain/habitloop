@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +8,7 @@ import { Button } from '@/components/button';
 import { HabitCard } from '@/components/habit-card';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { listHabits, type Habit } from '@/modules/habits';
+import { listCompletedHabitIds, toggleTodayItemCompleted } from '@/modules/today';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -14,12 +16,19 @@ export default function HabitListScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [habits, setHabits] = useState<Habit[]>([]);
+  const [completionStates, setCompletionStates] = useState<Record<string, boolean>>({});
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
       setHabits(listHabits());
+      setCompletionStates(listCompletedHabitIds());
       setLoadError(null);
+      setActionError(null);
+      setLoaded(true);
     } catch {
       setLoadError('Impossible de charger les habitudes enregistrées.');
     }
@@ -41,6 +50,38 @@ export default function HabitListScreen() {
 
   const openNewHabit = () => {
     router.push('/habit/new');
+  };
+
+  const openEdit = (habit: Habit) => {
+    router.push({ pathname: '/habit/[id]', params: { id: habit.id } });
+  };
+
+  const handleToggle = (habit: Habit) => {
+    if (pendingId === habit.id) {
+      return;
+    }
+    const previousCompleted = completionStates[habit.id] === true;
+    const nextCompleted = !previousCompleted;
+    setActionError(null);
+    setPendingId(habit.id);
+    setCompletionStates((current) => ({ ...current, [habit.id]: nextCompleted }));
+    try {
+      const persisted = toggleTodayItemCompleted('habit', habit.id, new Date());
+      if (persisted !== nextCompleted) {
+        setCompletionStates((current) => ({ ...current, [habit.id]: persisted }));
+      }
+      void Haptics.notificationAsync(
+        persisted
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Warning,
+      );
+    } catch {
+      setCompletionStates((current) => ({ ...current, [habit.id]: previousCompleted }));
+      setActionError('La mise à jour a échoué. Réessayez.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setPendingId(null);
+    }
   };
 
   return (
@@ -89,7 +130,15 @@ export default function HabitListScreen() {
         </View>
       ) : null}
 
-      {!loadError && habits.length === 0 ? (
+      {actionError ? (
+        <View style={[styles.messageCard, { backgroundColor: colors.dangerSoft }]}>
+          <Text accessibilityLiveRegion="polite" style={[styles.messageText, { color: colors.danger }]}>
+            {actionError}
+          </Text>
+        </View>
+      ) : null}
+
+      {!loadError && loaded && habits.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucune habitude pour le moment</Text>
           <Text style={[styles.emptyDetail, { color: colors.textMuted }]}>
@@ -108,7 +157,10 @@ export default function HabitListScreen() {
           renderItem={({ item }) => (
             <HabitCard
               habit={item}
-              onPress={() => router.push({ pathname: '/habit/[id]', params: { id: item.id } })}
+              completed={completionStates[item.id] === true}
+              busy={pendingId === item.id}
+              onToggle={() => handleToggle(item)}
+              onEdit={() => openEdit(item)}
             />
           )}
         />

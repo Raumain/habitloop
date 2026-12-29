@@ -2,6 +2,7 @@ import {
   deleteCompletionRow,
   getCompletionRow,
   insertCompletionRow,
+  listCompletionRows,
   listCompletionRowsByDate,
   listCompletionRowsForTasksDueOnOrBefore,
 } from '@/db/repositories/completions';
@@ -9,7 +10,12 @@ import { getHabitById, listHabits } from '../habits';
 import { refreshReminderForItem } from '../notifications/service';
 import { getTaskById, listTasksDueOnOrBefore } from '../tasks';
 import { toLocalIsoDate } from '../tasks/validation';
-import { buildCompletionId, buildTodayItems } from './build';
+import {
+  buildCompletionId,
+  buildHabitCompletionStates,
+  buildTaskCompletionStates,
+  buildTodayItems,
+} from './build';
 import type { TodayItem, TodayItemKind } from './types';
 
 export function listTodayItems(date: Date = new Date()): TodayItem[] {
@@ -25,6 +31,17 @@ export function listTodayItems(date: Date = new Date()): TodayItem[] {
     completions: [...completionsById.values()],
     date,
   });
+}
+
+export function listCompletedHabitIds(date: Date = new Date()): Record<string, boolean> {
+  const completedOn = toLocalIsoDate(date);
+  return buildHabitCompletionStates(listCompletionRowsByDate(completedOn), completedOn);
+}
+
+export function listTaskCompletionStates(
+  tasks: readonly { id: string; dueDate: string }[],
+): Record<string, boolean> {
+  return buildTaskCompletionStates(listCompletionRows(), tasks);
 }
 
 /**
