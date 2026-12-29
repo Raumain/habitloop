@@ -15,6 +15,7 @@ import {
 } from '@/modules/categories';
 import { listTasks, type Task } from '@/modules/tasks';
 import { listTaskCompletionStates, toggleTodayItemCompleted } from '@/modules/today';
+import { useUndoStore } from '@/store/undo-store';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -28,6 +29,7 @@ export default function TaskListScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const undoRevision = useUndoStore((state) => state.revision);
 
   const reload = useCallback(() => {
     try {
@@ -45,8 +47,10 @@ export default function TaskListScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Recharge aussi après une annulation de suppression (signal undoRevision).
+      void undoRevision;
       reload();
-    }, [reload]),
+    }, [reload, undoRevision]),
   );
 
   const goBack = () => {

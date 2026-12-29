@@ -8,7 +8,7 @@ function readSource(relativePath: string): string {
 }
 
 beforeEach(() => {
-  useUndoStore.setState({ pending: null, nonce: 0 });
+  useUndoStore.setState({ pending: null, nonce: 0, revision: 0 });
 });
 
 describe('annulation d’une suppression', () => {
@@ -22,11 +22,14 @@ describe('annulation d’une suppression', () => {
     });
 
     expect(useUndoStore.getState().pending?.message).toBe('Habitude supprimée.');
+    expect(useUndoStore.getState().revision).toBe(1);
     expect(restored).toBe(false);
 
     useUndoStore.getState().undo();
     expect(restored).toBe(true);
     expect(useUndoStore.getState().pending).toBeNull();
+    // La révision avertit les écrans de recharger leurs données.
+    expect(useUndoStore.getState().revision).toBe(2);
   });
 
   test('ignore l’expiration d’une action remplacée par une plus récente', () => {
@@ -74,5 +77,20 @@ describe('gardes de structure de l’annulation', () => {
     expect(taskScreen).toContain('offerUndo({');
     expect(taskScreen).toContain('restoreTask(taskId)');
     expect(taskScreen).toContain('Son XP et les statistiques ont été recalculés');
+  });
+
+  test('les écrans de données écoutent la révision pour recharger après annulation', () => {
+    for (const screen of [
+      'app/(tabs)/index.tsx',
+      'app/(tabs)/stats.tsx',
+      'app/(tabs)/calendar.tsx',
+      'app/habits.tsx',
+      'app/tasks.tsx',
+    ]) {
+      const source = readSource(screen);
+      expect(source).toContain('useUndoStore');
+      expect(source).toContain('undoRevision');
+      expect(source).toContain('reload()');
+    }
   });
 });

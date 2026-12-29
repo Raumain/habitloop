@@ -19,6 +19,7 @@ import {
   type HeatmapSummary,
 } from '@/modules/stats';
 import { getStreakSummary, type StreakSummary } from '@/modules/streaks';
+import { useUndoStore } from '@/store/undo-store';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -50,6 +51,7 @@ export default function StatsScreen() {
     }
   });
   const [loadError, setLoadError] = useState<string | null>(null);
+  const undoRevision = useUndoStore((state) => state.revision);
 
   const reload = useCallback(() => {
     try {
@@ -74,8 +76,10 @@ export default function StatsScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Recharge aussi après une annulation de suppression (signal undoRevision).
+      void undoRevision;
       reload();
-    }, [reload]),
+    }, [reload, undoRevision]),
   );
 
   const percent = summary ? Math.round(summary.progress * 100) : 0;

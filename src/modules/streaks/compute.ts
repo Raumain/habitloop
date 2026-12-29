@@ -1,3 +1,4 @@
+import { filterActiveCompletions } from '../completions/active';
 import { isHabitDueOnDate } from '../habits/schedule';
 import { isValidIsoDate, parseIsoDate, toLocalIsoDate } from '../tasks/validation';
 import type {
@@ -189,17 +190,7 @@ export function computeStreakSummary({
         Number(a.source.deletedAt !== null) - Number(b.source.deletedAt !== null),
     );
 
-  const deletedHabits = new Set(
-    habits.filter((habit) => habit.deletedAt !== null).map((habit) => habit.id),
-  );
-  const deletedTasks = new Set(
-    tasks.filter((task) => task.deletedAt !== null).map((task) => task.id),
-  );
-  const activeCompletions = completions.filter((completion) =>
-    completion.itemType === 'habit'
-      ? !deletedHabits.has(completion.itemId)
-      : !deletedTasks.has(completion.itemId),
-  );
+  const activeCompletions = filterActiveCompletions(completions, { habits, tasks });
 
   const completionSet = new Set<string>();
   for (const completion of activeCompletions) {
