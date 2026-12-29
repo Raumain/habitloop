@@ -90,7 +90,7 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 ## Story #6 — Consulter son calendrier
 
 - Écran `app/calendar.tsx`, accessible depuis l’en-tête d’Aujourd’hui (bouton « Calendrier »), avec bascule entre trois vues : jour, semaine (lundi → dimanche) et mois (grille mensuelle commençant le lundi, sélection du jour et détail des entrées).
-- Chaque vue affiche les habitudes planifiées sur la période (quotidiennes, jours choisis, mensuelles avec repli sur le dernier jour du mois) et les tâches dont la date d’échéance tombe dans la période, toutes statuées « Prévu », « Fait » ou « Manqué » selon la complétion enregistrée et la date du jour.
+- Chaque vue affiche les habitudes planifiées sur la période (quotidiennes, jours choisis, mensuelles avec repli sur le dernier jour du mois, à partir de leur jour de création) et les tâches dont la date d’échéance tombe dans la période, toutes statuées « Prévu », « Fait » ou « Manqué » selon la complétion enregistrée et la date du jour.
 - Navigation par période précédente / suivante et retour à « Aujourd’hui » ; un appui sur une entrée ouvre son formulaire de modification, et les vues se mettent à jour au retour sur l’écran.
 - Module `src/modules/calendar/` : calculs purs des bornes de période, grille mensuelle, libellés français et composition des entrées (`build.ts`, `dates.ts`), testable hors appareil ; repository `src/db/repositories/tasks.ts` étendu avec `listTaskRowsBetween`.
 - Données lues uniquement depuis SQLite local (`habits`, `tasks`, `completions`), aucune requête réseau : le calendrier fonctionne hors ligne.

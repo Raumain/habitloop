@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -93,6 +93,14 @@ export default function CalendarScreen() {
   useFocusEffect(
     useCallback(() => {
       reload();
+      // Recalcule la date du jour et les entrées au retour au premier plan
+      // (passage de minuit, reprise de l'application sans changement d'écran).
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          reload();
+        }
+      });
+      return () => subscription.remove();
     }, [reload]),
   );
 
@@ -156,7 +164,21 @@ export default function CalendarScreen() {
   );
 
   const shiftPeriod = (delta: number) => {
-    setSelectedDate((current) => shiftPeriodIso(current, view, delta));
+    setSelectedDate((current) => {
+      if (view === 'month') {
+        // Ancrage sur le 1er du mois pour une navigation mensuelle symétrique
+        // (le 31 janvier → février → retour en janvier reste en janvier).
+        return shiftPeriodIso(`${current.slice(0, 8)}01`, view, delta);
+      }
+      return shiftPeriodIso(current, view, delta);
+    });
+  };
+
+  const goToToday = () => {
+    const nowIso = toLocalIsoDate(new Date());
+    setTodayIso(nowIso);
+    setSelectedDate(nowIso);
+    reload();
   };
 
   return (
@@ -193,16 +215,13 @@ export default function CalendarScreen() {
           <ThemeToggle />
         </View>
 
-        <View
-          accessibilityLabel="Choisir la vue du calendrier"
-          style={[styles.segment, { backgroundColor: colors.surfaceMuted }]}
-        >
+        <View style={[styles.segment, { backgroundColor: colors.surfaceMuted }]}>
           {CALENDAR_VIEWS.map((option) => {
             const active = option === view;
             return (
               <Pressable
                 key={option}
-                accessibilityRole="button"
+                accessibilityRole="tab"
                 accessibilityLabel={`Vue ${CALENDAR_VIEW_LABELS[option].toLowerCase()}`}
                 accessibilityState={{ selected: active }}
                 onPress={() => setView(option)}
@@ -271,7 +290,8 @@ export default function CalendarScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Revenir à aujourd’hui"
-          onPress={() => setSelectedDate(todayIso)}
+          hitSlop={8}
+          onPress={goToToday}
           style={({ pressed }) => [
             styles.todayButton,
             {
@@ -473,6 +493,7 @@ export default function CalendarScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Voir le ${formatDayLabel(selectedDate)}`}
+                hitSlop={8}
                 onPress={() => setView('day')}
                 style={({ pressed }) => [
                   styles.seeDayButton,
@@ -551,7 +572,7 @@ const styles = StyleSheet.create({
   },
   segmentButton: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -587,7 +608,7 @@ const styles = StyleSheet.create({
   },
   todayButton: {
     alignSelf: 'center',
-    minHeight: 36,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     paddingHorizontal: spacing.lg,
@@ -733,7 +754,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   seeDayButton: {
-    minHeight: 34,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     paddingHorizontal: spacing.md,

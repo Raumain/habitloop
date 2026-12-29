@@ -1,7 +1,7 @@
 import { describeHabitSummary } from '../habits/describe';
 import { isHabitDueOnDate } from '../habits/schedule';
 import type { Criticality } from '../habits/types';
-import { parseIsoDate } from '../tasks/validation';
+import { parseIsoDate, toLocalIsoDate } from '../tasks/validation';
 import { buildCompletionId } from '../today/build';
 import { listDatesBetween } from './dates';
 import type {
@@ -100,6 +100,11 @@ export function buildCalendarEntries({
     const dayEntries: CalendarEntry[] = [];
 
     for (const habit of habits) {
+      // Une habitude n'existe pas avant son jour de création (jour local).
+      const createdOn = toLocalIsoDate(new Date(habit.createdAt));
+      if (isoDate < createdOn) {
+        continue;
+      }
       if (!isHabitDueOnDate(habit, date)) {
         continue;
       }

@@ -43,6 +43,7 @@ export interface CalendarHabitSource {
   fixedTime: string | null;
   criticality: Criticality;
   categoryId: string | null;
+  createdAt: number;
 }
 
 export interface CalendarTaskSource {

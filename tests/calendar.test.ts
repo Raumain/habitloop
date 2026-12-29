@@ -28,6 +28,7 @@ import type {
 
 // Mardi 29 décembre 2026
 const TODAY = '2026-12-29';
+const CREATED_AT = new Date(2026, 0, 1, 12, 0, 0).getTime();
 
 const habits: CalendarHabitSource[] = [
   {
@@ -40,6 +41,7 @@ const habits: CalendarHabitSource[] = [
     fixedTime: null,
     criticality: 'normal',
     categoryId: null,
+    createdAt: CREATED_AT,
   },
   {
     id: 'h-weekly',
@@ -51,6 +53,7 @@ const habits: CalendarHabitSource[] = [
     fixedTime: '07:30',
     criticality: 'urgent',
     categoryId: 'cat-sante',
+    createdAt: CREATED_AT,
   },
   {
     id: 'h-monthly',
@@ -62,6 +65,7 @@ const habits: CalendarHabitSource[] = [
     fixedTime: null,
     criticality: 'important',
     categoryId: null,
+    createdAt: CREATED_AT,
   },
 ];
 
@@ -257,6 +261,46 @@ describe('buildCalendarEntries', () => {
     });
     expect(entries.map((entry) => entry.date)).toEqual(['2026-02-28']);
     expect(entries[0]?.status).toBe('missed');
+  });
+
+  test('une habitude n’apparaît pas avant son jour de création', () => {
+    const createdAt = new Date(2026, 11, 29, 9, 0, 0).getTime();
+    const createdToday: CalendarHabitSource = {
+      ...habits[0]!,
+      id: 'h-created-today',
+      name: 'Méditation',
+      createdAt,
+    };
+    const entries = buildCalendarEntries({
+      habits: [createdToday],
+      tasks: [],
+      completions: [],
+      startDate: '2026-12-27',
+      endDate: '2026-12-30',
+      today: TODAY,
+    });
+    expect(entries.map((entry) => `${entry.date}:${entry.status}`)).toEqual([
+      '2026-12-29:planned',
+      '2026-12-30:planned',
+    ]);
+  });
+
+  test('une tâche passée non complétée est manquée, une tâche future reste prévue', () => {
+    const entries = buildCalendarEntries({
+      habits: [],
+      tasks: [
+        { id: 't-past', name: 'Ancienne tâche', dueDate: '2026-12-27', criticality: 'normal', categoryId: null },
+        { id: 't-future', name: 'Tâche future', dueDate: '2026-12-30', criticality: 'normal', categoryId: null },
+      ],
+      completions: [],
+      startDate: '2026-12-27',
+      endDate: '2026-12-30',
+      today: TODAY,
+    });
+    expect(entries.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
+      't-past:missed',
+      't-future:planned',
+    ]);
   });
 
   test('vue mois : périodes passées, présentes et futures', () => {
