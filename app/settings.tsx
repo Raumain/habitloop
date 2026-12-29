@@ -1,11 +1,24 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { isSystemCategory, listCategories, type Category } from '@/modules/categories';
+import {
+  EXPORT_CANCELED_MESSAGE,
+  EXPORT_SAVE_ERROR_MESSAGE,
+  RESTORE_CANCELED_MESSAGE,
+  RESTORE_SUCCESS_MESSAGE,
+  RESTORE_WRITE_ERROR_MESSAGE,
+  SHARE_CANCELED_MESSAGE,
+  SHARE_ERROR_MESSAGE,
+  SHARE_SUCCESS_MESSAGE,
+  exportDataToDirectory,
+  restoreFromFilePicker,
+  shareExport,
+} from '@/modules/export';
 import {
   NOTIFICATION_PERMISSION_ERROR_MESSAGE,
   describeDeliveryMode,
@@ -91,6 +104,11 @@ export default function SettingsScreen() {
   const [diagnostics, setDiagnostics] = useState<ReminderDiagnostics | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [dataBusy, setDataBusy] = useState(false);
+  const [dataFeedback, setDataFeedback] = useState<{
+    tone: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
 
   const reload = useCallback(() => {
     try {
@@ -159,6 +177,79 @@ export default function SettingsScreen() {
     } finally {
       setReminderBusy(false);
     }
+  };
+
+  const handleExportData = async () => {
+    setDataBusy(true);
+    try {
+      const outcome = await exportDataToDirectory();
+      if (outcome.status === 'saved') {
+        setDataFeedback({
+          tone: 'success',
+          message: `Export enregistré : ${outcome.fileName}`,
+        });
+      } else if (outcome.status === 'canceled') {
+        setDataFeedback({ tone: 'info', message: EXPORT_CANCELED_MESSAGE });
+      } else {
+        setDataFeedback({ tone: 'error', message: outcome.message });
+      }
+    } catch {
+      setDataFeedback({ tone: 'error', message: EXPORT_SAVE_ERROR_MESSAGE });
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
+  const handleShareExport = async () => {
+    setDataBusy(true);
+    try {
+      const outcome = await shareExport();
+      if (outcome.status === 'shared') {
+        setDataFeedback({ tone: 'success', message: SHARE_SUCCESS_MESSAGE });
+      } else if (outcome.status === 'canceled') {
+        setDataFeedback({ tone: 'info', message: SHARE_CANCELED_MESSAGE });
+      } else {
+        setDataFeedback({ tone: 'error', message: outcome.message });
+      }
+    } catch {
+      setDataFeedback({ tone: 'error', message: SHARE_ERROR_MESSAGE });
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
+  const runRestore = async () => {
+    setDataBusy(true);
+    try {
+      const outcome = await restoreFromFilePicker();
+      if (outcome.status === 'restored') {
+        const { categories: categoryCount, habits, tasks, completions } = outcome.counts;
+        setDataFeedback({
+          tone: 'success',
+          message: `${RESTORE_SUCCESS_MESSAGE} (${categoryCount} catégorie${categoryCount > 1 ? 's' : ''}, ${habits} habitude${habits > 1 ? 's' : ''}, ${tasks} tâche${tasks > 1 ? 's' : ''}, ${completions} complétion${completions > 1 ? 's' : ''})`,
+        });
+        reload();
+      } else if (outcome.status === 'canceled') {
+        setDataFeedback({ tone: 'info', message: RESTORE_CANCELED_MESSAGE });
+      } else {
+        setDataFeedback({ tone: 'error', message: outcome.message });
+      }
+    } catch {
+      setDataFeedback({ tone: 'error', message: RESTORE_WRITE_ERROR_MESSAGE });
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
+  const handleRestore = () => {
+    Alert.alert(
+      'Restaurer les données ?',
+      'Les données actuelles seront remplacées par celles du fichier choisi.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Restaurer', style: 'destructive', onPress: () => void runRestore() },
+      ],
+    );
   };
 
   const goBack = () => {
@@ -277,6 +368,58 @@ export default function SettingsScreen() {
           disabled={reminderBusy}
           style={styles.reminderButton}
         />
+      </View>
+
+      <View
+        style={[
+          styles.dataCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Données</Text>
+        <Text style={[styles.reminderHint, { color: colors.textMuted }]}>
+          Exportez votre suivi complet dans un fichier JSON local, sans réseau.
+        </Text>
+        <Button
+          title="Exporter mes données (JSON)"
+          onPress={() => void handleExportData()}
+          disabled={dataBusy}
+          style={styles.reminderButton}
+        />
+        <Button
+          title="Partager l’export"
+          variant="secondary"
+          onPress={() => void handleShareExport()}
+          disabled={dataBusy}
+          style={styles.reminderButton}
+        />
+        <Button
+          title="Restaurer depuis un fichier"
+          variant="secondary"
+          onPress={handleRestore}
+          disabled={dataBusy}
+          style={styles.reminderButton}
+        />
+        {dataFeedback ? (
+          <View
+            style={[
+              styles.dataFeedback,
+              dataFeedback.tone === 'error'
+                ? { backgroundColor: colors.dangerSoft }
+                : { backgroundColor: colors.primarySoft },
+            ]}
+          >
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[
+                styles.dataFeedbackText,
+                { color: dataFeedback.tone === 'error' ? colors.danger : colors.text },
+              ]}
+            >
+              {dataFeedback.message}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.sectionHeader}>
@@ -474,6 +617,24 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   permissionErrorText: {
+    fontSize: typography.small,
+    fontWeight: '600',
+    lineHeight: 20,
+  },
+  dataCard: {
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    gap: spacing.sm,
+  },
+  dataFeedback: {
+    marginTop: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radius.md,
+  },
+  dataFeedbackText: {
     fontSize: typography.small,
     fontWeight: '600',
     lineHeight: 20,
