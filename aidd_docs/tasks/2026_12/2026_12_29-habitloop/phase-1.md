@@ -2,55 +2,56 @@
 status: done
 ---
 
-# Instruction: Données et module métier des catégories
+# Instruction: Complétions et logique du jour
 
 ## Architecture projection
 
 ```txt
 .
-├── ✅ src/db/schema.ts
-├── ✅ src/db/repositories/categories.ts
-├── ✅ src/db/repositories/habits.ts
-├── ✅ src/modules/categories/types.ts
-├── ✅ src/modules/categories/validation.ts
-├── ✅ src/modules/categories/service.ts
-├── ✅ src/modules/categories/index.ts
-├── ✅ drizzle/0001_categories.sql
-├── ✅ drizzle/migrations.js
-├── ✅ drizzle/meta/_journal.json
-└── ✅ tests/categories.test.ts
+├── ✏ src/db/schema.ts
+├── ✅ src/db/repositories/completions.ts
+├── ✅ src/modules/today/types.ts
+├── ✅ src/modules/today/build.ts
+├── ✅ src/modules/today/service.ts
+├── ✅ src/modules/today/index.ts
+├── ✅ drizzle/0003_completions.sql
+├── ✅ drizzle/meta/0003_snapshot.json
+├── ✏ drizzle/meta/_journal.json
+├── ✏ drizzle/migrations.js
+└── ✅ tests/today.test.ts
 ```
 
 ## Test Scope
 
 | Scenario     | Action                  | Observable outcome   | Actor                           |
 | ------------ | ----------------------- | -------------------- | ------------------------------- |
-| Setup        | appliquer toutes les migrations SQL en mémoire | tables `habits`, `categories`, `app_settings` créées et catégorie système « Non catégorisé » présente | cli |
-| Happy path   | valider puis insérer une catégorie utilisateur | catégorie persistée et relue | cli |
-| Edge case    | nom vide, trop long, dupliqué (casse différente) ou réservé | validation refusée avec message français | cli |
-| Edge case    | suppression d'une catégorie référencée par une habitude | habitude rattachée à `null` et catégorie absente | cli |
-| Teardown     | fermeture de la base en mémoire | aucune donnée résiduelle | cli |
+| Setup        | appliquer toutes les migrations SQL en mémoire | table `completions` et index unique créés | cli |
+| Happy path   | construire la liste du jour à partir d'habitudes dues, de tâches échues et de complétions | seules les entrées dues aujourd'hui apparaissent, triées urgent puis important puis normal, avec leur état coché | cli |
+| Edge case    | insérer deux fois la complétion de la même occurrence le même jour | la seconde insertion est refusée par la contrainte unique | cli |
+| Edge case    | habitude hebdomadaire non due aujourd'hui ou tâche d'une autre date | l'entrée est absente de la liste du jour | cli |
+| Teardown     | fermer la base en mémoire | aucune donnée résiduelle | cli |
 
 ## Tasks to do
 
-### `1)` Schéma, migration et repository
+### `1)` Schéma, migration et repository des complétions
 
-> La table `categories` existe et les requêtes typées sont disponibles.
+> La table `completions` persiste localement une complétion unique par occurrence et par jour.
 
-1. Ajouter `categories` dans `src/db/schema.ts` (id, name unique, isSystem, createdAt, updatedAt) et `habits.categoryId` déjà présent.
-2. Générer la migration Drizzle `0001_categories.sql` puis y ajouter l'insertion de la catégorie système `system-uncategorized` / « Non catégorisé ».
-3. Créer `src/db/repositories/categories.ts` (list, get, insert, update, delete) et ajouter `clearHabitCategory` dans `src/db/repositories/habits.ts`.
+1. Ajouter `completions` dans `src/db/schema.ts` (id, itemType habitude/tâche, itemId, completedOn date locale, completedAt, index unique occurrence+jour, index sur completedOn) et ses types de lignes.
+2. Générer la migration `drizzle/0003_completions.sql` avec `npx drizzle-kit generate --name completions` puis mettre à jour `drizzle/migrations.js`.
+3. Créer `src/db/repositories/completions.ts` (liste par date, liste complète, lecture, insertion idempotente, suppression par occurrence et jour).
 
-### `2)` Validation et module métier
+### `2)` Module métier Aujourd'hui et tests
 
-> Le module `categories` expose validation, service et constantes.
+> Le module `today` compose la liste du jour, la trie et expose le basculement de complétion.
 
-1. Créer `types.ts`, `validation.ts` (nom obligatoire, 50 caractères max, unicité insensible à la casse, nom système réservé), `service.ts` (list, get, create, update, delete avec protection système et réassignation des habitudes), `index.ts`.
-2. Ajouter les tests purs de validation et le test de migration SQL (toutes migrations dans l'ordre, catégorie système, unicité, suppression).
+1. Créer `src/modules/today/types.ts` (`TodayItem`, `TodayItemKind`, clé d'élément) et `src/modules/today/build.ts` (fonction pure `buildTodayItems` filtrant habitudes dues et tâches à échéance du jour, appliquant les complétions et le tri criticité/heure/nom, plus `toggleCompletionInList` et le formatage français de la date).
+2. Créer `src/modules/today/service.ts` (`listTodayItems`, `setTodayItemCompleted`, `toggleTodayItemCompleted` via les repositories habits, tasks, completions) et `src/modules/today/index.ts`.
+3. Ajouter `tests/today.test.ts` (filtrage, tri, états cochés, bascule optimiste, format de date) et étendre `tests/migration.test.ts` (table `completions`, contrainte unique, persistance).
 
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
 | ---- | -------------------------------- |
-| 1 | La migration crée la table `categories`, l'index unique et la catégorie système « Non catégorisé ». |
-| 2 | La validation refuse un nom vide, trop long, dupliqué ou réservé et accepte une catégorie valide ; `bun test` passe. |
+| 1 | La migration crée la table `completions` et l'index unique `(item_type, item_id, completed_on)`. |
+| 2 | `buildTodayItems` n'inclut que les habitudes dues et les tâches à échéance du jour, triées urgent > important > normal avec leur état de complétion ; `bun test` passe. |

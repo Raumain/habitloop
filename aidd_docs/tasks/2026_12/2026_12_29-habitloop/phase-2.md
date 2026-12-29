@@ -2,69 +2,74 @@
 status: done
 ---
 
-# Instruction: Écrans Réglages et formulaire de catégorie
+# Instruction: Écran Aujourd'hui et navigation
 
 ## Architecture projection
 
 ```txt
 .
-├── ✅ app/settings.tsx
-├── ✅ app/category/[id].tsx
-├── ✅ app/_layout.tsx
-├── ✅ app/index.tsx
-└── ✅ README.md
+├── ✏ app/index.tsx
+├── ✅ app/habits.tsx
+├── ✅ src/components/today-item-card.tsx
+├── ✏ app/_layout.tsx
+├── ✏ app/habit/[id].tsx
+└── ✏ README.md
 ```
 
 ## Test Scope
 
 | Scenario     | Action                  | Observable outcome   | Actor                           |
 | ------------ | ----------------------- | -------------------- | ------------------------------- |
-| Setup        | ouvrir l'application     | l'écran Habitudes affiche un accès aux réglages | browser |
-| Happy path   | créer une catégorie depuis Réglages puis revenir | la catégorie apparaît dans la liste des réglages | browser |
-| Edge case    | ouvrir la catégorie système ou un nom dupliqué | catégorie système non modifiable, duplication refusée avec message | browser |
-| Teardown     | supprimer une catégorie utilisateur | elle disparaît de la liste ; les habitudes retombent sur « Non catégorisé » | browser |
+| Setup        | ouvrir l'application sur la route racine | l'écran « Aujourd'hui » liste les habitudes dues et les tâches échues du jour, triées par criticité | browser |
+| Happy path   | cocher une entrée en un geste | la case et le style coché apparaissent immédiatement, l'entrée reste dans la liste et l'état est relu après retour sur l'écran | browser |
+| Edge case    | décocher une entrée cochée par erreur | la case se vide immédiatement et l'état est retiré de la base locale | browser |
+| Edge case    | ouvrir l'écran Habitudes depuis l'en-tête | la liste de gestion des habitudes s'affiche et reste modifiable | browser |
+| Teardown     | revenir sur l'écran Aujourd'hui | la liste du jour est rechargée depuis SQLite au focus | browser |
 
 ## Wireframe
 
 ```txt
 ┌─────────────────────────────────────┐
-│ (1) Header: retour · Réglages · thème│
+│ (1) Header: Aujourd'hui · date       │
+│     [Habitudes] [Tâches] [⚙] [☾]     │
 ├─────────────────────────────────────┤
-│ (2) Titre section Catégories   +    │
+│ (2) Avancement: 2 / 5 faites  ▓▓░░░  │
 ├─────────────────────────────────────┤
-│ (3) Liste des catégories            │
-│  ┌─────────────────────────────────┐│
-│  │ Non catégorisé · Système        ││
-│  └─────────────────────────────────┘│
-│  ┌─────────────────────────────────┐│
-│  │ Catégorie utilisateur        ›  ││
-│  └─────────────────────────────────┘│
+│ (3) Liste du jour                    │
+│  ┌─────────────────────────────────┐ │
+│  │ (4) [✓] Nom · méta · Urgent     │ │
+│  └─────────────────────────────────┘ │
+│  ┌─────────────────────────────────┐ │
+│  │ (5) [ ] Nom · méta · Important  │ │
+│  └─────────────────────────────────┘ │
 └─────────────────────────────────────┘
 ```
 
-1. Header : retour, titre de la page, bascule de thème.
-2. En-tête de section : titre « Catégories » et bouton d'ajout.
-3. Liste : catégorie système non modifiable puis catégories utilisateur ouvrant le formulaire.
+1. Header : titre « Aujourd'hui », date locale en français, accès Habitudes, Tâches, Réglages et bascule de thème.
+2. Avancement : compteur des entrées faites sur le total du jour et barre de progression.
+3. Liste du jour : FlatList des entrées dues aujourd'hui, triées par criticité.
+4. Entrée urgente : carte mise en évidence (bordure et badge urgents), case cochée.
+5. Entrée normale : carte standard avec criticité et case à cocher en un geste.
 
 ## Tasks to do
 
-### `1)` Écran Réglages et navigation
+### `1)` Carte d'entrée du jour
 
-> Depuis la liste des habitudes, on ouvre les réglages et la liste des catégories.
+> Un composant accessible affiche une entrée du jour et coche/décoche en un geste.
 
-1. Créer `app/settings.tsx` (header retour, titre, `ThemeToggle`, liste des catégories, bouton `+`, états erreur/vide, accents via `useFocusEffect`).
-2. Déclarer les routes `settings` et `category/[id]` dans `app/_layout.tsx` et ajouter un bouton Réglages dans l'en-tête d'`app/index.tsx`.
+1. Créer `src/components/today-item-card.tsx` : case accessible (role checkbox, état checked, libellé français), nom, type et résumé, badge de criticité, mise en évidence urgente/importante, style coché (barré et atténué), haptics et appui sur le contenu pour modifier.
 
-### `2)` Formulaire de catégorie et documentation
+### `2)` Écran Aujourd'hui, liste Habitudes et navigation
 
-> Création, renommage et suppression d'une catégorie utilisateur depuis le formulaire.
+> La route racine affiche la liste Aujourd'hui et les écrans existants restent accessibles.
 
-1. Créer `app/category/[id].tsx` (mode nouveau/édition, `TextField`, erreurs de validation françaises, haptics, suppression avec confirmation, catégorie système en lecture seule).
-2. Documenter la story #2 dans `README.md` et valider typecheck, tests, lint et export Android.
+1. Réécrire `app/index.tsx` en écran Aujourd'hui (chargement via `listTodayItems` et `listCategories` au focus, en-tête et navigation, compteur et barre d'avancement, états vide/erreur, bascule de complétion immédiate avec retour visuel et persistance, navigation vers l'édition).
+2. Déplacer la liste des habitudes dans `app/habits.tsx` (reprendre l'écran existant avec retour vers Aujourd'hui), déclarer la route dans `app/_layout.tsx` et ajuster le retour de secours de `app/habit/[id].tsx`.
+3. Documenter la story #4 dans `README.md` puis valider typecheck, tests, lint et export du bundle Android.
 
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
 | ---- | -------------------------------- |
-| 1 | Les réglages listent « Non catégorisé » et les catégories utilisateur, avec accès à la création et à l'édition. |
-| 2 | Le formulaire crée et renomme une catégorie, refuse les doublons et le renommage de la catégorie système, et permet la suppression. |
+| 1 | La carte expose une case à cocher accessible, reflète l'état coché et met en évidence la criticité urgente. |
+| 2 | L'écran racine affiche les habitudes dues et tâches du jour triées par criticité, coche/décoche immédiatement avec persistance SQLite, et les écrans Habitudes/Tâches/Réglages restent accessibles. |
