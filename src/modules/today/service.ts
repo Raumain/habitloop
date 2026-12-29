@@ -3,34 +3,46 @@ import {
   getCompletionRow,
   insertCompletionRow,
   listCompletionRowsByDate,
+  listCompletionRowsForTasksDueOnOrBefore,
 } from '@/db/repositories/completions';
 import { getHabitById, listHabits } from '../habits';
 import { refreshReminderForItem } from '../notifications/service';
-import { getTaskById, listTasksByDueDate } from '../tasks';
+import { getTaskById, listTasksDueOnOrBefore } from '../tasks';
 import { toLocalIsoDate } from '../tasks/validation';
 import { buildCompletionId, buildTodayItems } from './build';
 import type { TodayItem, TodayItemKind } from './types';
 
 export function listTodayItems(date: Date = new Date()): TodayItem[] {
   const completedOn = toLocalIsoDate(date);
+  const completionsById = new Map(
+    [...listCompletionRowsByDate(completedOn), ...listCompletionRowsForTasksDueOnOrBefore(completedOn)].map(
+      (row) => [row.id, row],
+    ),
+  );
   return buildTodayItems({
     habits: listHabits(),
-    tasks: listTasksByDueDate(completedOn),
-    completions: listCompletionRowsByDate(completedOn),
+    tasks: listTasksDueOnOrBefore(completedOn),
+    completions: [...completionsById.values()],
     date,
   });
 }
 
-function assertItemExists(kind: TodayItemKind, id: string): void {
+/**
+ * Date d'occurrence d'un élément : date du jour pour une habitude,
+ * date d'échéance pour une tâche ponctuelle.
+ */
+function resolveOccurrenceDate(kind: TodayItemKind, id: string, date: Date): string {
   if (kind === 'habit') {
     if (!getHabitById(id)) {
       throw new Error('Habitude introuvable.');
     }
-    return;
+    return toLocalIsoDate(date);
   }
-  if (!getTaskById(id)) {
+  const task = getTaskById(id);
+  if (!task) {
     throw new Error('Tâche introuvable.');
   }
+  return task.dueDate;
 }
 
 export function toggleTodayItemCompleted(
@@ -38,8 +50,7 @@ export function toggleTodayItemCompleted(
   id: string,
   date: Date = new Date(),
 ): boolean {
-  assertItemExists(kind, id);
-  const completedOn = toLocalIsoDate(date);
+  const completedOn = resolveOccurrenceDate(kind, id, date);
   const existing = getCompletionRow(kind, id, completedOn);
   if (existing) {
     deleteCompletionRow(kind, id, completedOn);
