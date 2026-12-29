@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import {
   listCategories,
   type Category,
 } from '@/modules/categories';
+import { toLocalIsoDate } from '@/modules/tasks';
 import {
   formatLongFrenchDate,
   listTodayItems,
@@ -29,16 +30,19 @@ export default function TodayScreen() {
   const { colors } = useTheme();
   const [items, setItems] = useState<TodayItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [todayLabel, setTodayLabel] = useState(() => formatLongFrenchDate(new Date()));
+  const [todayDate, setTodayDate] = useState(() => new Date());
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const displayedDayRef = useRef(toLocalIsoDate(new Date()));
+  const todayLabel = formatLongFrenchDate(todayDate);
 
   const reload = useCallback(() => {
     try {
       const now = new Date();
-      setTodayLabel(formatLongFrenchDate(now));
+      displayedDayRef.current = toLocalIsoDate(now);
+      setTodayDate(now);
       setItems(listTodayItems(now));
       setCategories(listCategories());
       setLoadError(null);
@@ -52,6 +56,12 @@ export default function TodayScreen() {
   useFocusEffect(
     useCallback(() => {
       reload();
+      const timer = setInterval(() => {
+        if (toLocalIsoDate(new Date()) !== displayedDayRef.current) {
+          reload();
+        }
+      }, 30_000);
+      return () => clearInterval(timer);
     }, [reload]),
   );
 
@@ -90,7 +100,7 @@ export default function TodayScreen() {
       ),
     );
     try {
-      const persisted = toggleTodayItemCompleted(item.kind, item.id);
+      const persisted = toggleTodayItemCompleted(item.kind, item.id, todayDate);
       if (persisted !== nextCompleted) {
         setItems((current) =>
           toggleCompletionInList(

@@ -32,28 +32,6 @@ function assertItemExists(kind: TodayItemKind, id: string): void {
   }
 }
 
-export function setTodayItemCompleted(
-  kind: TodayItemKind,
-  id: string,
-  completed: boolean,
-  date: Date = new Date(),
-): boolean {
-  assertItemExists(kind, id);
-  const completedOn = toLocalIsoDate(date);
-  if (completed) {
-    insertCompletionRow({
-      id: buildCompletionId(kind, id, completedOn),
-      itemType: kind,
-      itemId: id,
-      completedOn,
-      completedAt: Date.now(),
-    });
-  } else {
-    deleteCompletionRow(kind, id, completedOn);
-  }
-  return getCompletionRow(kind, id, completedOn) !== null;
-}
-
 export function toggleTodayItemCompleted(
   kind: TodayItemKind,
   id: string,

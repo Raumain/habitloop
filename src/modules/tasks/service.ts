@@ -1,7 +1,9 @@
 import * as Crypto from 'expo-crypto';
 
+import { db } from '@/db/client';
 import type { TaskRow } from '@/db/schema';
 import { listCategoryRows } from '@/db/repositories/categories';
+import { deleteCompletionRowsByItem } from '@/db/repositories/completions';
 import {
   deleteTaskRow,
   getTaskRowById,
@@ -104,8 +106,12 @@ export function updateTask(id: string, draft: TaskDraft): Task {
 }
 
 export function deleteTask(id: string): void {
-  const row = deleteTaskRow(id);
-  if (!row) {
+  const existing = getTaskRowById(id);
+  if (!existing) {
     throw new Error('Tâche introuvable.');
   }
+  db.transaction((tx) => {
+    deleteCompletionRowsByItem('task', id, tx);
+    deleteTaskRow(id, tx);
+  });
 }
