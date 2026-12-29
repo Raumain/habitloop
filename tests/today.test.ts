@@ -170,6 +170,69 @@ describe('buildTodayItems', () => {
     const items = buildTodayItems({ habits, tasks, completions, date: today });
     expect(summarizeToday(items)).toEqual({ total: 6, completed: 1, remaining: 5 });
   });
+
+  test('une tâche due le 28 complétée le 28 n’apparaît pas le 29', () => {
+    const items = buildTodayItems({
+      habits,
+      tasks,
+      completions: [
+        { itemType: 'task', itemId: 't-late', completedOn: '2026-12-28', completedAt: 100 },
+      ],
+      date: today,
+    });
+    expect(items.some((item) => item.key === 'task:t-late')).toBe(false);
+    expect(items.map((item) => item.key)).not.toContain('task:t-late');
+    expect(countIncomplete(filterTodayItems(items, 'task'))).toBe(2);
+  });
+
+  test('une tâche due le 29 complétée le 29 reste présente et n’est pas comptée', () => {
+    const items = buildTodayItems({
+      habits,
+      tasks,
+      completions: [
+        { itemType: 'task', itemId: 't-normal', completedOn: '2026-12-29', completedAt: 200 },
+      ],
+      date: today,
+    });
+    const byKey = new Map(items.map((item) => [item.key, item]));
+    expect(byKey.get('task:t-normal')).toMatchObject({
+      completed: true,
+      completedAt: 200,
+      overdue: false,
+    });
+    expect(countIncomplete(filterTodayItems(items, 'task'))).toBe(2);
+  });
+
+  test('une tâche due le 28 non complétée apparaît le 29 en retard', () => {
+    const items = buildTodayItems({
+      habits,
+      tasks,
+      completions: [
+        { itemType: 'task', itemId: 't-late', completedOn: '2026-12-27', completedAt: 10 },
+      ],
+      date: today,
+    });
+    const late = items.find((item) => item.key === 'task:t-late');
+    expect(late).toMatchObject({
+      completed: false,
+      completedAt: null,
+      overdue: true,
+    });
+  });
+
+  test('une complétion d’habitude d’hier n’affecte pas aujourd’hui', () => {
+    const items = buildTodayItems({
+      habits,
+      tasks,
+      completions: [
+        { itemType: 'habit', itemId: 'h-daily', completedOn: '2026-12-28', completedAt: 456 },
+      ],
+      date: today,
+    });
+    const daily = items.find((item) => item.key === 'habit:h-daily');
+    expect(daily).toMatchObject({ completed: false, completedAt: null });
+    expect(summarizeToday(items)).toEqual({ total: 6, completed: 0, remaining: 6 });
+  });
 });
 
 describe('filterTodayItems et countIncomplete', () => {
@@ -313,6 +376,19 @@ describe('toggleCompletionInList', () => {
       completed: false,
       completedAt: null,
     });
+  });
+
+  test('fait baisser le badge après complétion d’une tâche en retard', () => {
+    const items = buildTodayItems({ habits, tasks, completions, date: today });
+    const taskItems = filterTodayItems(items, 'task');
+    expect(countIncomplete(taskItems)).toBe(2);
+    const toggled = toggleCompletionInList(taskItems, 'task', 't-late', true, 999);
+    expect(toggled.find((item) => item.key === 'task:t-late')).toMatchObject({
+      completed: true,
+      completedAt: 999,
+      overdue: true,
+    });
+    expect(countIncomplete(toggled)).toBe(1);
   });
 });
 

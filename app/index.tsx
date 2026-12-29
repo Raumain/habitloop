@@ -56,6 +56,7 @@ export default function TodayScreen() {
       setTodayDate(now);
       setItems(listTodayItems(now));
       setCategories(listCategories());
+      setExpandedCompleted({});
       setLoadError(null);
       setActionError(null);
       setLoaded(true);
@@ -117,6 +118,19 @@ export default function TodayScreen() {
     }
     const nextCompleted = !item.completed;
     setActionError(null);
+    if (item.completed) {
+      const groupCategoryId =
+        item.categoryId &&
+        categories.some(
+          (category) => category.id === item.categoryId && !category.isSystem,
+        )
+          ? item.categoryId
+          : 'uncategorized';
+      setExpandedCompleted((current) => ({
+        ...current,
+        [`${item.kind}:${groupCategoryId}`]: false,
+      }));
+    }
     setPendingKey(item.key);
     setItems((current) =>
       toggleCompletionInList(
@@ -291,11 +305,12 @@ export default function TodayScreen() {
         </View>
       </View>
 
-      <View style={styles.tabBar}>
+      <View accessibilityRole="tablist" style={styles.tabBar}>
         <Pressable
           accessibilityRole="tab"
           accessibilityLabel={`Tâches, ${taskIncomplete} à faire`}
           accessibilityState={{ selected: isTaskTab }}
+          hitSlop={8}
           onPress={() => setActiveTab('task')}
           style={({ pressed }) => [
             styles.tab,
@@ -336,6 +351,7 @@ export default function TodayScreen() {
           accessibilityRole="tab"
           accessibilityLabel={`Habitudes, ${habitIncomplete} à faire`}
           accessibilityState={{ selected: !isTaskTab }}
+          hitSlop={8}
           onPress={() => setActiveTab('habit')}
           style={({ pressed }) => [
             styles.tab,
@@ -446,12 +462,14 @@ export default function TodayScreen() {
 
       {!loadError && activeItems.length > 0 ? (
         <ScrollView
+          key={activeTab}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={openFullLabel}
+            hitSlop={8}
             onPress={openFullScreen}
             style={({ pressed }) => [
               styles.openFullButton,
@@ -493,6 +511,7 @@ export default function TodayScreen() {
                         expanded ? 'Replier' : 'Déplier'
                       } les éléments terminés de ${group.categoryName}`}
                       accessibilityState={{ expanded }}
+                      hitSlop={8}
                       onPress={() => toggleCompletedSection(groupKey)}
                       style={({ pressed }) => [
                         styles.completedToggle,
@@ -659,7 +678,7 @@ const styles = StyleSheet.create({
   },
   openFullButton: {
     alignSelf: 'flex-start',
-    minHeight: 36,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',
@@ -682,7 +701,7 @@ const styles = StyleSheet.create({
   },
   completedToggle: {
     alignSelf: 'flex-start',
-    minHeight: 34,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',

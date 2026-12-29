@@ -87,7 +87,9 @@ export function TodayItemCard({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Modifier ${item.name}`}
+        accessibilityLabel={`Modifier ${item.name}, ${CRITICALITY_LABELS[item.criticality]}${
+          item.overdue ? ', en retard' : ''
+        }`}
         onPress={onPress}
         style={({ pressed }) => [styles.content, { opacity: pressed ? 0.75 : 1 }]}
       >

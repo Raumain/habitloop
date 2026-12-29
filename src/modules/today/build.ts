@@ -103,18 +103,21 @@ export function buildTodayItems({
   date = new Date(),
 }: BuildTodayItemsInput): TodayItem[] {
   const completedOn = toLocalIsoDate(date);
+  // La complétion est rattachée à sa date d'occurrence : date du jour pour une
+  // habitude, `dueDate` pour une tâche ponctuelle.
   const completionByKey = new Map<string, TodayCompletionSource>();
   for (const completion of completions) {
-    if (completion.completedOn === completedOn) {
-      completionByKey.set(todayItemKey(completion.itemType, completion.itemId), completion);
-    }
+    completionByKey.set(
+      buildCompletionId(completion.itemType, completion.itemId, completion.completedOn),
+      completion,
+    );
   }
 
   const habitItems: TodayItem[] = habits
     .filter((habit) => isHabitDueOnDate(habit, date))
     .map((habit) => {
       const key = todayItemKey('habit', habit.id);
-      const completion = completionByKey.get(key);
+      const completion = completionByKey.get(buildCompletionId('habit', habit.id, completedOn));
       return {
         key,
         kind: 'habit',
@@ -132,22 +135,32 @@ export function buildTodayItems({
 
   const taskItems: TodayItem[] = tasks
     .filter((task) => task.dueDate <= completedOn)
-    .map((task) => {
+    .flatMap((task) => {
+      const completion = completionByKey.get(
+        buildCompletionId('task', task.id, task.dueDate),
+      );
+      const overdue = task.dueDate < completedOn;
+      // Une tâche en retard déjà complétée pour son occurrence ne réapparaît
+      // pas le jour suivant.
+      if (overdue && completion !== undefined) {
+        return [];
+      }
       const key = todayItemKey('task', task.id);
-      const completion = completionByKey.get(key);
-      return {
-        key,
-        kind: 'task',
-        id: task.id,
-        name: task.name,
-        criticality: task.criticality,
-        categoryId: task.categoryId,
-        scheduleLabel: null,
-        fixedTime: null,
-        completed: completion !== undefined,
-        completedAt: completion?.completedAt ?? null,
-        overdue: task.dueDate < completedOn,
-      };
+      return [
+        {
+          key,
+          kind: 'task' as const,
+          id: task.id,
+          name: task.name,
+          criticality: task.criticality,
+          categoryId: task.categoryId,
+          scheduleLabel: null,
+          fixedTime: null,
+          completed: completion !== undefined,
+          completedAt: completion?.completedAt ?? null,
+          overdue,
+        },
+      ];
     });
 
   return sortTodayItems([...habitItems, ...taskItems]);

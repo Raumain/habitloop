@@ -1,7 +1,7 @@
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, lte } from 'drizzle-orm';
 
 import { db } from '../client';
-import { completions, type CompletionRow, type NewCompletionRow } from '../schema';
+import { completions, tasks, type CompletionRow, type NewCompletionRow } from '../schema';
 
 type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -22,6 +22,31 @@ export function listCompletionRowsByDate(
     .from(completions)
     .where(eq(completions.completedOn, completedOn))
     .orderBy(asc(completions.completedAt), asc(completions.itemId))
+    .all();
+}
+
+export function listCompletionRowsForTasksDueOnOrBefore(
+  dueDate: string,
+  database: Database = db,
+): CompletionRow[] {
+  return database
+    .select({
+      id: completions.id,
+      itemType: completions.itemType,
+      itemId: completions.itemId,
+      completedOn: completions.completedOn,
+      completedAt: completions.completedAt,
+    })
+    .from(completions)
+    .innerJoin(tasks, eq(tasks.id, completions.itemId))
+    .where(
+      and(
+        eq(completions.itemType, 'task'),
+        lte(tasks.dueDate, dueDate),
+        isNull(tasks.deletedAt),
+      ),
+    )
+    .orderBy(asc(completions.completedOn), asc(completions.itemId))
     .all();
 }
 
