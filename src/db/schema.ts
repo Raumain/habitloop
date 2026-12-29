@@ -1,0 +1,31 @@
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+export const habits = sqliteTable(
+  'habits',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    recurrenceType: text('recurrence_type', { enum: ['daily', 'weekly', 'monthly'] }).notNull(),
+    weekdays: text('weekdays'),
+    monthlyDay: integer('monthly_day'),
+    scheduleType: text('schedule_type', { enum: ['fixed_time', 'day'] }).notNull(),
+    fixedTime: text('fixed_time'),
+    criticality: text('criticality', { enum: ['normal', 'important', 'urgent'] })
+      .notNull()
+      .default('normal'),
+    categoryId: text('category_id'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (table) => [index('habits_deleted_at_idx').on(table.deletedAt)],
+);
+
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
+
+export type HabitRow = typeof habits.$inferSelect;
+export type NewHabitRow = typeof habits.$inferInsert;
+export type AppSettingRow = typeof appSettings.$inferSelect;

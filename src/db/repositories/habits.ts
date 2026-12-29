@@ -1,0 +1,52 @@
+import { and, asc, eq, isNull } from 'drizzle-orm';
+
+import { db } from '../client';
+import { habits, type HabitRow, type NewHabitRow } from '../schema';
+
+type Database = typeof db;
+
+export function listHabitRows(database: Database = db): HabitRow[] {
+  return database
+    .select()
+    .from(habits)
+    .where(isNull(habits.deletedAt))
+    .orderBy(asc(habits.createdAt), asc(habits.name))
+    .all();
+}
+
+export function getHabitRowById(id: string, database: Database = db): HabitRow | null {
+  const row = database
+    .select()
+    .from(habits)
+    .where(and(eq(habits.id, id), isNull(habits.deletedAt)))
+    .get();
+  return row ?? null;
+}
+
+export function insertHabitRow(values: NewHabitRow, database: Database = db): HabitRow {
+  return database.insert(habits).values(values).returning().get();
+}
+
+export function updateHabitRow(
+  id: string,
+  values: Partial<Omit<NewHabitRow, 'id' | 'createdAt'>>,
+  database: Database = db,
+): HabitRow | null {
+  const row = database
+    .update(habits)
+    .set(values)
+    .where(and(eq(habits.id, id), isNull(habits.deletedAt)))
+    .returning()
+    .get();
+  return row ?? null;
+}
+
+export function softDeleteHabitRow(id: string, deletedAt: number, database: Database = db): HabitRow | null {
+  const row = database
+    .update(habits)
+    .set({ deletedAt, updatedAt: deletedAt })
+    .where(and(eq(habits.id, id), isNull(habits.deletedAt)))
+    .returning()
+    .get();
+  return row ?? null;
+}
