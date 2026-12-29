@@ -171,8 +171,9 @@ function computeHabitStreak(
  * - une journée sans rien de dû compte comme complète et prolonge la série globale ;
  * - une journée incomplète constate un manquement au passage au jour suivant :
  *   la journée en cours ne casse donc pas encore la série ;
- * - une habitude supprimée conserve son historique : elle reste comptée jusqu'à
- *   la veille de sa suppression, puis sa série est figée.
+ * - les complétions d'une entrée supprimée logiquement ne comptent plus dans
+ *   les séries (l'entrée reste due jusqu'à la veille de sa suppression, ses
+ *   jours non complétés sont donc manqués) ; sa restauration les réactive.
  */
 export function computeStreakSummary({
   habits,
@@ -188,8 +189,20 @@ export function computeStreakSummary({
         Number(a.source.deletedAt !== null) - Number(b.source.deletedAt !== null),
     );
 
+  const deletedHabits = new Set(
+    habits.filter((habit) => habit.deletedAt !== null).map((habit) => habit.id),
+  );
+  const deletedTasks = new Set(
+    tasks.filter((task) => task.deletedAt !== null).map((task) => task.id),
+  );
+  const activeCompletions = completions.filter((completion) =>
+    completion.itemType === 'habit'
+      ? !deletedHabits.has(completion.itemId)
+      : !deletedTasks.has(completion.itemId),
+  );
+
   const completionSet = new Set<string>();
-  for (const completion of completions) {
+  for (const completion of activeCompletions) {
     completionSet.add(
       completionKey(completion.itemType, completion.itemId, completion.completedOn),
     );
@@ -214,7 +227,7 @@ export function computeStreakSummary({
     historyDates.push(task.createdOn);
     historyDates.push(task.source.dueDate);
   }
-  for (const completion of completions) {
+  for (const completion of activeCompletions) {
     historyDates.push(completion.completedOn);
   }
   const validHistoryDates = historyDates

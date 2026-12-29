@@ -338,6 +338,11 @@ export default function StatsScreen() {
               planifié est neutre.
             </Text>
             <Text style={[styles.noteText, { color: colors.textMuted }]}>
+              Supprimer une entrée retire l’XP gagnée pour ses complétions et recalcule le niveau,
+              la heatmap, les statistiques et les séries ; annuler la suppression restaure
+              l’entrée et sa progression.
+            </Text>
+            <Text style={[styles.noteText, { color: colors.textMuted }]}>
               Le calcul est effectué localement sur l’appareil, sans réseau.
             </Text>
           </View>

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { AppState, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { UndoSnackbar } from '@/components/undo-snackbar';
 import { db } from '@/db/client';
 import migrations from '@/db/migrations';
 import { bootstrapReminders, reconcileReminders } from '@/modules/notifications';
@@ -69,6 +70,7 @@ function AppShell() {
           <Stack.Screen name="category/[id]" />
         </Stack>
       </ThemeProvider>
+      <UndoSnackbar />
     </GestureHandlerRootView>
   );
 }

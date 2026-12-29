@@ -1,4 +1,7 @@
+import { listAllHabitRows } from '@/db/repositories/habits';
 import { listHeatmapCompletionRows } from '@/db/repositories/stats';
+import { listAllTaskRows } from '@/db/repositories/tasks';
+import { filterActiveCompletions } from '@/modules/completions';
 import { computeHeatmap, DEFAULT_HEATMAP_WEEKS, heatmapWindow } from './compute';
 import type { HeatmapMode, HeatmapSummary } from './types';
 
@@ -17,7 +20,10 @@ export function getHeatmapSummary(options: HeatmapSummaryOptions = {}): HeatmapS
   const today = options.today ?? new Date();
   const weeks = options.weeks ?? DEFAULT_HEATMAP_WEEKS;
   const { startDate, endDate } = heatmapWindow(today, weeks);
-  const rows = listHeatmapCompletionRows(startDate, endDate);
+  const rows = filterActiveCompletions(listHeatmapCompletionRows(startDate, endDate), {
+    habits: listAllHabitRows(),
+    tasks: listAllTaskRows(),
+  });
   return computeHeatmap({
     completions: rows.map((row) => ({
       itemType: row.itemType,

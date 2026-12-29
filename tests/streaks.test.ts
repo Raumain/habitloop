@@ -260,8 +260,10 @@ describe('série globale de journées complètes', () => {
     expect(summary.global.todayComplete).toBe(true);
   });
 
-  test('une tâche supprimée après avoir été faite laisse sa journée complète', () => {
-    const summary = computeStreakSummary({
+  test('une tâche supprimée ne compte plus dans la série, sa restauration la réactive', () => {
+    const completions = taskDone('t-faite', '2026-12-28');
+
+    const deleted = computeStreakSummary({
       habits: [],
       tasks: [
         task({
@@ -271,12 +273,28 @@ describe('série globale de journées complètes', () => {
           deletedAt: at(2026, 12, 29, 9),
         }),
       ],
-      completions: taskDone('t-faite', '2026-12-28'),
+      completions,
       today: TODAY,
     });
+    // Le 27 est vide (complet), le 28 devient manqué sans sa complétion, le 29 est complet.
+    expect(deleted.global.current).toBe(1);
+    expect(deleted.global.best).toBe(1);
 
-    expect(summary.global.current).toBe(3);
-    expect(summary.global.best).toBe(3);
+    const restored = computeStreakSummary({
+      habits: [],
+      tasks: [
+        task({
+          id: 't-faite',
+          dueDate: '2026-12-28',
+          createdAt: at(2026, 12, 27),
+          deletedAt: null,
+        }),
+      ],
+      completions,
+      today: TODAY,
+    });
+    expect(restored.global.current).toBe(3);
+    expect(restored.global.best).toBe(3);
   });
 });
 
@@ -371,8 +389,16 @@ describe('série par habitude', () => {
     expect(summary.habits[0].best).toBe(2);
   });
 
-  test('une habitude supprimée conserve son historique figé avant sa suppression', () => {
-    const summary = computeStreakSummary({
+  test('une habitude supprimée ne compte plus dans les séries, sa restauration les réactive', () => {
+    const completions = habitDone(
+      'h-supprimee',
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+    );
+
+    const deleted = computeStreakSummary({
       habits: [
         habit({
           id: 'h-supprimee',
@@ -382,21 +408,46 @@ describe('série par habitude', () => {
         }),
       ],
       tasks: [],
-      completions: habitDone('h-supprimee', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'),
+      completions,
       today: TODAY,
     });
 
-    expect(summary.habits[0]).toEqual({
+    expect(deleted.habits[0]).toEqual({
+      habitId: 'h-supprimee',
+      habitName: 'Lecture',
+      current: 0,
+      best: 0,
+      deleted: true,
+    });
+    // Les jours 25-28 restent dus donc manqués ; le 29 (jour de suppression) est complet.
+    expect(deleted.global.current).toBe(1);
+    expect(deleted.global.best).toBe(1);
+    expect(deleted.global.todayDue).toBe(0);
+    expect(deleted.global.todayComplete).toBe(true);
+
+    const restored = computeStreakSummary({
+      habits: [
+        habit({
+          id: 'h-supprimee',
+          name: 'Lecture',
+          createdAt: at(2026, 12, 25),
+          deletedAt: null,
+        }),
+      ],
+      tasks: [],
+      completions,
+      today: TODAY,
+    });
+
+    expect(restored.habits[0]).toEqual({
       habitId: 'h-supprimee',
       habitName: 'Lecture',
       current: 4,
       best: 4,
-      deleted: true,
+      deleted: false,
     });
-    // Le jour de la suppression, l'habitude n'est plus due : la journée reste complète.
-    expect(summary.global.current).toBe(5);
-    expect(summary.global.todayDue).toBe(0);
-    expect(summary.global.todayComplete).toBe(true);
+    expect(restored.global.current).toBe(4);
+    expect(restored.global.best).toBe(4);
   });
 
   test('un manquement avant suppression reste compté dans la série', () => {
@@ -413,10 +464,11 @@ describe('série par habitude', () => {
       today: TODAY,
     });
 
-    expect(summary.habits[0].current).toBe(2);
-    expect(summary.habits[0].best).toBe(2);
-    expect(summary.global.current).toBe(3);
-    expect(summary.global.best).toBe(3);
+    // Toutes les complétions de l'habitude supprimée sont ignorées : 25-28 manqués, 29 complet.
+    expect(summary.habits[0].current).toBe(0);
+    expect(summary.habits[0].best).toBe(0);
+    expect(summary.global.current).toBe(1);
+    expect(summary.global.best).toBe(1);
   });
 
   test('trie les habitudes actives avant les habitudes supprimées', () => {
