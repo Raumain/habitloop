@@ -1,16 +1,18 @@
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect, useMemo, useRef } from 'react';
 import { AppState, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { db } from '@/db/client';
 import migrations from '@/db/migrations';
 import { bootstrapReminders, reconcileReminders } from '@/modules/notifications';
+import { buildNavigationTheme, buildStackScreenOptions } from '@/theme/navigation';
 import { spacing, typography, palettes } from '@/theme/tokens';
-import { ThemeHydrator, useTheme } from '@/theme/theme-provider';
+import { hydrateThemePreference, useTheme } from '@/theme/theme-provider';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Le splash peut déjà être masqué lors d'un rechargement rapide.
@@ -21,15 +23,65 @@ function ThemedStatusBar() {
   return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
 }
 
+function AppShell() {
+  hydrateThemePreference();
+  const { mode, colors } = useTheme();
+  const pendingSplashHide = useRef(true);
+
+  // Met à jour le fond de la vue racine Android (visible pendant les transitions
+  // et les retours système) puis masque le splash uniquement une fois ce fond posé.
+  useEffect(() => {
+    let active = true;
+    void SystemUI.setBackgroundColorAsync(colors.background)
+      .catch(() => undefined)
+      .finally(() => {
+        if (active && pendingSplashHide.current) {
+          pendingSplashHide.current = false;
+          void SplashScreen.hideAsync().catch(() => undefined);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [colors.background]);
+
+  const navigationTheme = useMemo(() => {
+    const baseTheme = mode === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...baseTheme, ...buildNavigationTheme(mode, colors) };
+  }, [mode, colors]);
+
+  const screenOptions = useMemo(() => buildStackScreenOptions(colors), [colors]);
+
+  return (
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.background }]}>
+      <ThemeProvider value={navigationTheme}>
+        <ThemedStatusBar />
+        <Stack screenOptions={screenOptions}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="habits" />
+          <Stack.Screen name="habit/[id]" />
+          <Stack.Screen name="tasks" />
+          <Stack.Screen name="task/[id]" />
+          <Stack.Screen name="settings" />
+          <Stack.Screen name="category/[id]" />
+        </Stack>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
 export default function RootLayout() {
   const { success, error } = useMigrations(db, migrations);
   const scheme = useColorScheme();
 
   useEffect(() => {
-    if (success || error) {
-      void SplashScreen.hideAsync().catch(() => undefined);
+    if (!error) {
+      return;
     }
-  }, [success, error]);
+    const colors = palettes[scheme === 'dark' ? 'dark' : 'light'];
+    void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, [error, scheme]);
 
   // Au lancement (après les migrations) : demande l'autorisation sur Android 14+
   // puis planifie les rappels. Au retour au premier plan : réconciliation idempotente.
@@ -65,21 +117,7 @@ export default function RootLayout() {
     return null;
   }
 
-  return (
-    <GestureHandlerRootView style={styles.root}>
-      <ThemeHydrator />
-      <ThemedStatusBar />
-      <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="habits" />
-        <Stack.Screen name="habit/[id]" />
-        <Stack.Screen name="tasks" />
-        <Stack.Screen name="task/[id]" />
-        <Stack.Screen name="settings" />
-        <Stack.Screen name="category/[id]" />
-      </Stack>
-    </GestureHandlerRootView>
-  );
+  return <AppShell />;
 }
 
 const styles = StyleSheet.create({
