@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import {
   buildNavigationColors,
@@ -56,5 +57,12 @@ describe('transitions sans flash blanc', () => {
     expect(resolveThemeMode('system', null)).toBe('light');
     expect(resolveThemeMode('dark', 'light')).toBe('dark');
     expect(resolveThemeMode('light', 'dark')).toBe('light');
+  });
+
+  test('déclare dans app.json le fond racine Android aligné sur le thème clair', () => {
+    const config = JSON.parse(
+      readFileSync(new URL('../app.json', import.meta.url), 'utf8'),
+    ) as { expo: { backgroundColor?: string } };
+    expect(config.expo.backgroundColor).toBe(lightColors.background);
   });
 });

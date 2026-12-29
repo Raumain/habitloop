@@ -15,20 +15,20 @@ function isThemePreference(value: string | null): value is ThemePreference {
 let themePreferenceHydrated = false;
 
 /**
- * Lit la préférence de thème stockée de façon synchrone avant le premier rendu
- * de la navigation, afin que le fond et les transitions utilisent la bonne
- * palette dès la première image (sans flash du thème système par défaut).
+ * Lit la préférence de thème stockée de façon synchrone au chargement du module,
+ * avant le premier rendu de la navigation, afin que le fond et les transitions
+ * utilisent la bonne palette dès la première image (sans flash du thème système).
  */
 export function hydrateThemePreference(): void {
   if (themePreferenceHydrated) {
     return;
   }
-  themePreferenceHydrated = true;
   try {
     const stored = getSetting(THEME_SETTING_KEY);
     if (isThemePreference(stored)) {
       useThemeStore.getState().setPreference(stored);
     }
+    themePreferenceHydrated = true;
   } catch {
     // Le thème par défaut (système) reste appliqué si la préférence est illisible.
   }

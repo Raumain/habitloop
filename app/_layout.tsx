@@ -18,13 +18,16 @@ void SplashScreen.preventAutoHideAsync().catch(() => {
   // Le splash peut déjà être masqué lors d'un rechargement rapide.
 });
 
+// Hydrate la préférence de thème avant le montage de la navigation pour éviter
+// d'exposer le fond par défaut du thème système pendant la première image.
+hydrateThemePreference();
+
 function ThemedStatusBar() {
   const { mode } = useTheme();
   return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
 }
 
 function AppShell() {
-  hydrateThemePreference();
   const { mode, colors } = useTheme();
   const pendingSplashHide = useRef(true);
 
@@ -79,8 +82,17 @@ export default function RootLayout() {
       return;
     }
     const colors = palettes[scheme === 'dark' ? 'dark' : 'light'];
-    void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
-    void SplashScreen.hideAsync().catch(() => undefined);
+    let active = true;
+    void SystemUI.setBackgroundColorAsync(colors.background)
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) {
+          void SplashScreen.hideAsync().catch(() => undefined);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [error, scheme]);
 
   // Au lancement (après les migrations) : demande l'autorisation sur Android 14+
