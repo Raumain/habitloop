@@ -49,6 +49,14 @@ export function TodayItemCard({
     item.overdue ? 'En retard' : null,
     categoryName,
   ].filter((part): part is string => typeof part === 'string' && part.length > 0);
+  const accessibilityLabel = [
+    buildItemToggleLabel(item.name, item.completed),
+    CRITICALITY_LABELS[item.criticality],
+    item.overdue ? 'En retard' : null,
+    categoryName,
+  ]
+    .filter((part): part is string => typeof part === 'string' && part.length > 0)
+    .join(', ');
 
   const handleToggle = () => {
     if (busy) {
@@ -69,7 +77,7 @@ export function TodayItemCard({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={ITEM_CARD_HINT}
       accessibilityState={{ checked: item.completed, disabled: busy }}
       accessibilityActions={buildItemCardAccessibilityActions(item.completed)}

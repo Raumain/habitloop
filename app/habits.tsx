@@ -7,8 +7,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { HabitCard } from '@/components/habit-card';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { listHabits, type Habit } from '@/modules/habits';
-import { listCompletedHabitIds, toggleTodayItemCompleted } from '@/modules/today';
+import { isHabitDueOnDate, listHabits, type Habit } from '@/modules/habits';
+import {
+  checkHabitToggle,
+  listCompletedHabitIds,
+  toggleTodayItemCompleted,
+} from '@/modules/today';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -20,6 +24,7 @@ export default function HabitListScreen() {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const reload = useCallback(() => {
@@ -28,6 +33,7 @@ export default function HabitListScreen() {
       setCompletionStates(listCompletedHabitIds());
       setLoadError(null);
       setActionError(null);
+      setActionNotice(null);
       setLoaded(true);
     } catch {
       setLoadError('Impossible de charger les habitudes enregistrées.');
@@ -60,6 +66,14 @@ export default function HabitListScreen() {
     if (pendingId === habit.id) {
       return;
     }
+    const check = checkHabitToggle(habit, new Date());
+    if (!check.allowed) {
+      setActionError(null);
+      setActionNotice(check.message);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
+    setActionNotice(null);
     const previousCompleted = completionStates[habit.id] === true;
     const nextCompleted = !previousCompleted;
     setActionError(null);
@@ -138,6 +152,19 @@ export default function HabitListScreen() {
         </View>
       ) : null}
 
+      {actionNotice ? (
+        <View
+          style={[
+            styles.messageCard,
+            { backgroundColor: colors.surfaceMuted, borderColor: colors.border, borderWidth: 1 },
+          ]}
+        >
+          <Text accessibilityLiveRegion="polite" style={[styles.messageText, { color: colors.text }]}>
+            {actionNotice}
+          </Text>
+        </View>
+      ) : null}
+
       {!loadError && loaded && habits.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucune habitude pour le moment</Text>
@@ -157,7 +184,7 @@ export default function HabitListScreen() {
           renderItem={({ item }) => (
             <HabitCard
               habit={item}
-              completed={completionStates[item.id] === true}
+              completed={completionStates[item.id] === true && isHabitDueOnDate(item)}
               busy={pendingId === item.id}
               onToggle={() => handleToggle(item)}
               onEdit={() => openEdit(item)}

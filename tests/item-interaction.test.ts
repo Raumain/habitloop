@@ -2,12 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
 import {
+  HABIT_NOT_DUE_TODAY_MESSAGE,
   ITEM_CARD_ACTIVATE_ACTION,
   ITEM_CARD_EDIT_ACTION,
   ITEM_CARD_EDIT_LABEL,
   ITEM_CARD_HINT,
   buildItemCardAccessibilityActions,
   buildItemToggleLabel,
+  checkHabitToggle,
   resolveItemCardAction,
 } from '../src/modules/today/interaction';
 import {
@@ -95,6 +97,41 @@ describe('états de complétion par élément', () => {
   });
 });
 
+describe('garde de complétion des habitudes non planifiées', () => {
+  const mardi = new Date(2026, 11, 29, 10, 0, 0);
+
+  test('autorise une habitude quotidienne', () => {
+    expect(
+      checkHabitToggle(
+        { recurrenceType: 'daily', weekdays: [], monthlyDay: null },
+        mardi,
+      ),
+    ).toEqual({ allowed: true, message: null });
+  });
+
+  test('refuse une habitude hebdomadaire non planifiée ce jour-là', () => {
+    const result = checkHabitToggle(
+      { recurrenceType: 'weekly', weekdays: [1], monthlyDay: null },
+      mardi,
+    );
+    expect(result).toEqual({ allowed: false, message: HABIT_NOT_DUE_TODAY_MESSAGE });
+  });
+
+  test('autorise une habitude hebdomadaire planifiée ce jour-là', () => {
+    expect(
+      checkHabitToggle(
+        { recurrenceType: 'weekly', weekdays: [2], monthlyDay: null },
+        mardi,
+      ),
+    ).toEqual({ allowed: true, message: null });
+  });
+
+  test('fournit un message français non vide', () => {
+    expect(HABIT_NOT_DUE_TODAY_MESSAGE.length).toBeGreaterThan(0);
+    expect(HABIT_NOT_DUE_TODAY_MESSAGE).toContain('planifiée aujourd’hui');
+  });
+});
+
 describe('gardes de structure des écrans', () => {
   const cardSources = [
     'src/components/today-item-card.tsx',
@@ -125,6 +162,13 @@ describe('gardes de structure des écrans', () => {
       expect(source).toContain('onEdit=');
       expect(source).toContain('completionStates');
     }
+  });
+
+  test('l’écran Habitudes refuse la complétion d’une habitude non due', () => {
+    const source = readSource('app/habits.tsx');
+    expect(source).toContain('checkHabitToggle');
+    expect(source).toContain('isHabitDueOnDate(item)');
+    expect(source).toContain('actionNotice');
   });
 
   test('l’accueil ouvre l’édition par onEdit', () => {

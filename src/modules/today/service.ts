@@ -2,7 +2,7 @@ import {
   deleteCompletionRow,
   getCompletionRow,
   insertCompletionRow,
-  listCompletionRows,
+  listCompletionRowsBetween,
   listCompletionRowsByDate,
   listCompletionRowsForTasksDueOnOrBefore,
 } from '@/db/repositories/completions';
@@ -41,7 +41,13 @@ export function listCompletedHabitIds(date: Date = new Date()): Record<string, b
 export function listTaskCompletionStates(
   tasks: readonly { id: string; dueDate: string }[],
 ): Record<string, boolean> {
-  return buildTaskCompletionStates(listCompletionRows(), tasks);
+  if (tasks.length === 0) {
+    return {};
+  }
+  const dueDates = tasks.map((task) => task.dueDate);
+  const start = dueDates.reduce((min, date) => (date < min ? date : min));
+  const end = dueDates.reduce((max, date) => (date > max ? date : max));
+  return buildTaskCompletionStates(listCompletionRowsBetween(start, end), tasks);
 }
 
 /**
