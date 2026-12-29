@@ -3,7 +3,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../client';
 import { habits, type HabitRow, type NewHabitRow } from '../schema';
 
-type Database = typeof db;
+type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function listHabitRows(database: Database = db): HabitRow[] {
   return database
@@ -49,7 +49,7 @@ export function clearHabitCategory(
   database
     .update(habits)
     .set({ categoryId: null, updatedAt })
-    .where(eq(habits.categoryId, categoryId))
+    .where(and(eq(habits.categoryId, categoryId), isNull(habits.deletedAt)))
     .run();
 }
 

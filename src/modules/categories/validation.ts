@@ -19,7 +19,7 @@ export interface CategoryValidationResult {
 }
 
 export function categoryNameKey(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 export interface ValidateCategoryOptions {
@@ -32,7 +32,8 @@ export function validateCategoryInput(
   options: ValidateCategoryOptions = {},
 ): CategoryValidationResult {
   const errors: CategoryFormErrors = {};
-  const name = typeof draft.name === 'string' ? draft.name.trim().replace(/\s+/g, ' ') : '';
+  const name =
+    typeof draft.name === 'string' ? draft.name.normalize('NFC').trim().replace(/\s+/g, ' ') : '';
 
   if (name.length === 0) {
     errors.name = 'Le nom de la catégorie est obligatoire.';

@@ -44,7 +44,9 @@ function CategoryRow({
   if (system) {
     return (
       <View
-        accessibilityLabel={`${category.name}, catégorie système`}
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={`${category.name}, catégorie système. Regroupe les entrées sans catégorie ou dont la catégorie a été supprimée.`}
         style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
       >
         {content}
@@ -75,12 +77,14 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
       setCategories(listCategories());
       setLoadError(null);
+      setLoaded(true);
     } catch {
       setLoadError('Impossible de charger les catégories enregistrées.');
     }
@@ -156,21 +160,12 @@ export default function SettingsScreen() {
         </View>
       ) : null}
 
-      {!loadError ? (
+      {!loadError && loaded ? (
         <FlatList
           data={categories}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucune catégorie</Text>
-              <Text style={[styles.emptyDetail, { color: colors.textMuted }]}>
-                Créez votre première catégorie pour organiser vos tâches.
-              </Text>
-              <Button title="Créer une catégorie" onPress={openNewCategory} style={styles.emptyButton} />
-            </View>
-          }
           renderItem={({ item }) => (
             <CategoryRow
               category={item}
@@ -291,23 +286,6 @@ const styles = StyleSheet.create({
   chevron: {
     fontSize: 26,
     fontWeight: '400',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl,
-    gap: spacing.md,
-  },
-  emptyTitle: {
-    fontSize: typography.heading,
-    fontWeight: '700',
-  },
-  emptyDetail: {
-    fontSize: typography.body,
-    textAlign: 'center',
-  },
-  emptyButton: {
-    alignSelf: 'stretch',
   },
   messageCard: {
     marginHorizontal: spacing.xl,

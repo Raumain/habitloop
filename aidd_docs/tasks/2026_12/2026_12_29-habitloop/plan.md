@@ -43,4 +43,5 @@ Source: aidd_docs/backlog/stories/gerer-ses-categories.md
 | ---------- | ----- |
 | Catégorie système matérialisée par la ligne `system-uncategorized` semée par la migration | référence stable pour les entrées non catégorisées, export JSON et protection non renommable/non supprimable |
 | Unicité des noms contrôlée en casse insensible (nom nettoyé) dans le module + index unique SQL sur `name` | « deux catégories ne peuvent pas porter le même nom » sans dépendre de la casse saisie |
-| Suppression d'une catégorie : `habits.category_id` remis à `null` puis suppression de la ligne | les entrées supprimées retombent dans « Non catégorisé » |
+| Suppression d'une catégorie : `habits.category_id` des habitudes actives remis à `null` puis suppression de la ligne dans une transaction | les entrées actives retombent dans « Non catégorisé » ; les habitudes supprimées gardent leur catégorie d'origine pour l'historique |
+| « Sans catégorie » = `category_id NULL` ; la ligne système `system-uncategorized` sert d'affichage et de nom réservé | convention unique pour les stories suivantes (tâches, export) |

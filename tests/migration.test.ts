@@ -65,7 +65,7 @@ describe('migrations SQLite', () => {
     });
   });
 
-  test('persiste une catégorie utilisateur et refuse un doublon exact', () => {
+  test('persiste une catégorie utilisateur, décatégorie les habitudes actives et refuse un doublon exact', () => {
     const database = new Database(':memory:');
     applyMigrations(database);
 
@@ -82,10 +82,32 @@ describe('migrations SQLite', () => {
     expect(saved).toEqual({ id: 'cat-1', name: 'Santé' });
 
     database
-      .query('UPDATE habits SET category_id = ? WHERE id = ?')
-      .run('cat-1', 'habit-1');
-    database.query('UPDATE habits SET category_id = NULL WHERE category_id = ?').run('cat-1');
+      .query(
+        `INSERT INTO habits (id, name, recurrence_type, schedule_type, category_id, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('habit-active', 'Boire de l’eau', 'daily', 'day', 'cat-1', 1, 1, null);
+    database
+      .query(
+        `INSERT INTO habits (id, name, recurrence_type, schedule_type, category_id, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('habit-deleted', 'Ancienne habitude', 'daily', 'day', 'cat-1', 1, 1, 2);
+
+    database
+      .query('UPDATE habits SET category_id = NULL WHERE category_id = ? AND deleted_at IS NULL')
+      .run('cat-1');
     database.query('DELETE FROM categories WHERE id = ?').run('cat-1');
+
+    const habits = database
+      .query<{ id: string; category_id: string | null }, []>(
+        'SELECT id, category_id FROM habits ORDER BY id',
+      )
+      .all();
+    expect(habits).toEqual([
+      { id: 'habit-active', category_id: null },
+      { id: 'habit-deleted', category_id: 'cat-1' },
+    ]);
     expect(
       database.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM categories').get(),
     ).toEqual({ count: 1 });

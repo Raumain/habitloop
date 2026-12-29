@@ -1,5 +1,6 @@
 import * as Crypto from 'expo-crypto';
 
+import { db } from '@/db/client';
 import type { CategoryRow } from '@/db/schema';
 import {
   deleteCategoryRow,
@@ -38,8 +39,7 @@ function isUniqueConstraintError(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false;
   }
-  const message = error.message.toLowerCase();
-  return message.includes('unique constraint') || message.includes('constraint failed');
+  return error.message.toLowerCase().includes('unique constraint');
 }
 
 function rowToCategory(row: CategoryRow): Category {
@@ -73,7 +73,12 @@ function validated(
 }
 
 export function listCategories(): Category[] {
-  return listCategoryRows().map(rowToCategory);
+  const categories = listCategoryRows().map(rowToCategory);
+  const system = categories.filter((category) => isSystemCategory(category));
+  const users = categories
+    .filter((category) => !isSystemCategory(category))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+  return [...system, ...users];
 }
 
 export function getCategoryById(id: string): Category | null {
@@ -136,6 +141,9 @@ export function deleteCategory(id: string): void {
   if (existing.isSystem || existing.id === SYSTEM_CATEGORY_ID) {
     throw new Error('La catégorie système ne peut pas être supprimée.');
   }
-  clearHabitCategory(id, Date.now());
-  deleteCategoryRow(id);
+  const now = Date.now();
+  db.transaction((tx) => {
+    clearHabitCategory(id, now, tx);
+    deleteCategoryRow(id, tx);
+  });
 }

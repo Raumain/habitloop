@@ -3,7 +3,7 @@ import { asc, desc, eq } from 'drizzle-orm';
 import { db } from '../client';
 import { categories, type CategoryRow, type NewCategoryRow } from '../schema';
 
-type Database = typeof db;
+type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function listCategoryRows(database: Database = db): CategoryRow[] {
   return database
