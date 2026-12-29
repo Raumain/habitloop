@@ -48,3 +48,12 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Création et modification d’une habitude avec nom, récurrence (quotidienne, jours choisis de la semaine avec au moins un jour, ou mensuelle avec repli sur le dernier jour du mois) et créneau (heure fixe `HH:MM` ou sur la journée).
 - Données conservées localement dans SQLite ; suppression logique (`deleted_at`) pour préserver l’historique.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; les validations exécutées sont le typecheck, les tests unitaires, le lint et l’export du bundle Android.
+
+## Story #2 — Gérer ses catégories
+
+- Accès aux réglages depuis l’écran Habitudes (bouton ⚙︎), liste des catégories et formulaire de création / renommage / suppression (`app/settings.tsx`, `app/category/[id].tsx`).
+- Données stockées localement dans la table SQLite `categories` (migration `drizzle/0001_categories.sql`) ; aucune requête réseau.
+- Catégorie système « Non catégorisé » semée par la migration, non renommable et non supprimable ; suppression d’une catégorie utilisateur : les habitudes liées retombent sur « Non catégorisé ».
+- Unicité des noms contrôlée sans tenir compte de la casse ni des espaces superflus, en plus d’un index unique SQL.
+- Convention de données : « sans catégorie » est représenté par `category_id NULL` (catégorie système uniquement affichée) ; les habitudes supprimées logiquement conservent leur `category_id` d’origine pour leur historique.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

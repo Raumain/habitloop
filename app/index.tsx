@@ -47,6 +47,22 @@ export default function HabitListScreen() {
           </Text>
         </View>
         <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Réglages"
+            hitSlop={8}
+            onPress={() => router.push('/settings')}
+            style={({ pressed }) => [
+              styles.settingsButton,
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: colors.border,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.settingsIcon, { color: colors.text }]}>⚙︎</Text>
+          </Pressable>
           <ThemeToggle />
           <Pressable
             accessibilityRole="button"
@@ -125,6 +141,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  settingsButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsIcon: {
+    fontSize: 18,
+    fontWeight: '600',
   },
   addButton: {
     width: 40,

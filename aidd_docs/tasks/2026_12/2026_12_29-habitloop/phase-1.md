@@ -2,91 +2,55 @@
 status: done
 ---
 
-# Instruction: Socle Expo, SQLite et Drizzle
+# Instruction: Données et module métier des catégories
 
 ## Architecture projection
 
-> Tree of the final files. ✅ create · ✏️ modify · ❌ delete
-
 ```txt
 .
-├── ✅ package.json
-├── ✅ app.json
-├── ✅ tsconfig.json
-├── ✅ babel.config.js
-├── ✅ metro.config.js
-├── ✅ drizzle.config.ts
-├── ✅ drizzle/
-│   └── ✅ migrations.js
-├── ✅ assets/
-│   └── ✅ images/
-├── ✅ src/
-│   ├── ✅ db/
-│   │   ├── ✅ client.ts
-│   │   ├── ✅ schema.ts
-│   │   ├── ✅ migrations.ts
-│   │   └── ✅ repositories/
-│   │       ├── ✅ habits.ts
-│   │       └── ✅ settings.ts
-│   └── ✅ modules/
-│       └── ✅ habits/
-│           ├── ✅ types.ts
-│           ├── ✅ validation.ts
-│           ├── ✅ describe.ts
-│           ├── ✅ schedule.ts
-│           ├── ✅ service.ts
-│           └── ✅ index.ts
-└── ✅ tests/
-    ├── ✅ validation.test.ts
-    └── ✅ schedule.test.ts
+├── ✅ src/db/schema.ts
+├── ✅ src/db/repositories/categories.ts
+├── ✅ src/db/repositories/habits.ts
+├── ✅ src/modules/categories/types.ts
+├── ✅ src/modules/categories/validation.ts
+├── ✅ src/modules/categories/service.ts
+├── ✅ src/modules/categories/index.ts
+├── ✅ drizzle/0001_categories.sql
+├── ✅ drizzle/migrations.js
+├── ✅ drizzle/meta/_journal.json
+└── ✅ tests/categories.test.ts
 ```
 
 ## Test Scope
 
 | Scenario     | Action                  | Observable outcome   | Actor                           |
 | ------------ | ----------------------- | -------------------- | ------------------------------- |
-| Setup        | `bun install`           | Dépendances installées | cli |
-| Happy path   | `bun test`              | Tests de validation, description et planification passent | cli |
-| Edge case    | `bun run typecheck`     | Aucune erreur TypeScript | cli |
-| Edge case    | Validation d'une récurrence hebdomadaire sans jour sélectionné | Message d'erreur en français, refus | cli |
-| Edge case    | Validation d'une heure fixe invalide (`25:00`, `08:7`) | Message d'erreur en français, refus | cli |
-| Edge case    | Occurrence mensuelle le 31 dans un mois de 30 jours | Due le dernier jour du mois | cli |
-| Teardown     | Aucun changement d'état persistant | n/a | system |
+| Setup        | appliquer toutes les migrations SQL en mémoire | tables `habits`, `categories`, `app_settings` créées et catégorie système « Non catégorisé » présente | cli |
+| Happy path   | valider puis insérer une catégorie utilisateur | catégorie persistée et relue | cli |
+| Edge case    | nom vide, trop long, dupliqué (casse différente) ou réservé | validation refusée avec message français | cli |
+| Edge case    | suppression d'une catégorie référencée par une habitude | habitude rattachée à `null` et catégorie absente | cli |
+| Teardown     | fermeture de la base en mémoire | aucune donnée résiduelle | cli |
 
 ## Tasks to do
 
-### `1)` Initialiser le projet Expo TypeScript
+### `1)` Schéma, migration et repository
 
-> Le projet Expo SDK stable avec expo-router, Reanimated, SQLite et Drizzle est installé et configuré.
+> La table `categories` existe et les requêtes typées sont disponibles.
 
-1. Créer `package.json` (nom `habitloop`, `main: expo-router/entry`, scripts `start`, `android`, `typecheck`, `test`, `lint`, `db:generate`) et installer les dépendances via `npm install` puis `npx expo install` pour les versions compatibles SDK.
-2. Configurer `app.json` : nom HabitLoop, slug `habitloop`, package Android `com.habitloop.app`, `userInterfaceStyle: automatic`, plugin `expo-router`, plugin `expo-build-properties` avec `minSdkVersion: 34`, permissions `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`.
-3. Configurer `tsconfig.json` (strict, alias `@/*` vers `./src/*`, `@/assets/*`), `metro.config.js` (`sourceExts` avec `sql`) et `babel.config.js` (`babel-plugin-inline-import` pour `.sql`).
-4. Copier les assets d'icône/splash nécessaires depuis le gabarit Expo dans `assets/images/`.
+1. Ajouter `categories` dans `src/db/schema.ts` (id, name unique, isSystem, createdAt, updatedAt) et `habits.categoryId` déjà présent.
+2. Générer la migration Drizzle `0001_categories.sql` puis y ajouter l'insertion de la catégorie système `system-uncategorized` / « Non catégorisé ».
+3. Créer `src/db/repositories/categories.ts` (list, get, insert, update, delete) et ajouter `clearHabitCategory` dans `src/db/repositories/habits.ts`.
 
-### `2)` Définir le schéma et les migrations SQLite Drizzle
+### `2)` Validation et module métier
 
-> La table `habits` et `app_settings` existent dans une migration SQLite initiale, chargée au démarrage.
+> Le module `categories` expose validation, service et constantes.
 
-1. Écrire `src/db/schema.ts` : `habits` (`id`, `name`, `recurrence_type`, `weekdays`, `monthly_day`, `schedule_type`, `fixed_time`, `criticality`, `category_id`, `created_at`, `updated_at`, `deleted_at`) et `app_settings` (`key`, `value`).
-2. Écrire `drizzle.config.ts` (dialect sqlite, driver expo, schema `./src/db/schema.ts`, out `./drizzle`) et générer la migration avec `npx drizzle-kit generate`, puis vérifier `drizzle/migrations.js`.
-3. Écrire `src/db/client.ts` (`openDatabaseSync('habitloop.db', { enableChangeListener: true })` + `drizzle` avec schéma) et `src/db/migrations.ts` (import des migrations bundle).
-4. Écrire `src/db/repositories/habits.ts` (`listHabits`, `getHabitById`, `createHabit`, `updateHabit`, `softDeleteHabit`) et `src/db/repositories/settings.ts` (`getSetting`, `setSetting`) ; aucune requête réseau.
-
-### `3)` Implémenter le module métier habitudes
-
-> Les règles de récurrence et de créneau sont validées, décrites en français et testées unitairement.
-
-1. Écrire `src/modules/habits/types.ts` (`RecurrenceType`, `ScheduleType`, `Criticality`, `HabitInput`, `Habit`, constantes `WEEKDAYS`).
-2. Écrire `src/modules/habits/validation.ts` : nom obligatoire (1–100 caractères), récurrence parmi `daily|weekly|monthly`, hebdomadaire avec au moins un jour 1–7, mensuelle avec jour 1–31, créneau `day|fixed_time`, heure fixe `HH:MM` valide (00:00–23:59), erreurs en français par champ.
-3. Écrire `src/modules/habits/describe.ts` (libellés français de récurrence et de créneau) et `src/modules/habits/schedule.ts` (`isHabitDueOnDate` avec repli dernier jour du mois).
-4. Écrire `src/modules/habits/service.ts` (façade création/mise à jour/lecture/liste/suppression appelant le repository et la validation) et `src/modules/habits/index.ts`.
-5. Écrire `tests/validation.test.ts` et `tests/schedule.test.ts` (bun test) couvrant cas heureux et cas limites.
+1. Créer `types.ts`, `validation.ts` (nom obligatoire, 50 caractères max, unicité insensible à la casse, nom système réservé), `service.ts` (list, get, create, update, delete avec protection système et réassignation des habitudes), `index.ts`.
+2. Ajouter les tests purs de validation et le test de migration SQL (toutes migrations dans l'ordre, catégorie système, unicité, suppression).
 
 ## Test acceptance criteria
 
 | Task | Acceptance criteria              |
 | ---- | -------------------------------- |
-| 1 | `npm install` termine, `npx tsc --noEmit` passe sur la configuration générée, `app.json` déclare le package Android et les permissions. |
-| 2 | `npx drizzle-kit generate` produit une migration SQL contenant `habits` et `app_settings` ; les repositories compilent sans accès réseau. |
-| 3 | `bun test` passe : créations valides acceptées, récurrences et heures invalides rejetées avec messages français, occurrence mensuelle du 31 repliée au dernier jour, descriptions françaises correctes. |
+| 1 | La migration crée la table `categories`, l'index unique et la catégorie système « Non catégorisé ». |
+| 2 | La validation refuse un nom vide, trop long, dupliqué ou réservé et accepte une catégorie valide ; `bun test` passe. |

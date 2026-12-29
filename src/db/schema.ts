@@ -1,4 +1,16 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+export const categories = sqliteTable(
+  'categories',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    isSystem: integer('is_system', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [uniqueIndex('categories_name_unique').on(table.name)],
+);
 
 export const habits = sqliteTable(
   'habits',
@@ -26,6 +38,8 @@ export const appSettings = sqliteTable('app_settings', {
   value: text('value').notNull(),
 });
 
+export type CategoryRow = typeof categories.$inferSelect;
+export type NewCategoryRow = typeof categories.$inferInsert;
 export type HabitRow = typeof habits.$inferSelect;
 export type NewHabitRow = typeof habits.$inferInsert;
 export type AppSettingRow = typeof appSettings.$inferSelect;

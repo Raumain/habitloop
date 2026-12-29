@@ -3,20 +3,27 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-describe('migration SQLite initiale', () => {
-  test('crée les tables habits et app_settings et persiste une habitude', () => {
-    const drizzleDir = join(import.meta.dir, '..', 'drizzle');
-    const sqlFile = readdirSync(drizzleDir).find((file) => file.endsWith('.sql'));
-    expect(sqlFile).toBeDefined();
-
-    const migration = readFileSync(join(drizzleDir, sqlFile!), 'utf8');
-    const database = new Database(':memory:');
+function applyMigrations(database: Database): void {
+  const drizzleDir = join(import.meta.dir, '..', 'drizzle');
+  const migrations = readdirSync(drizzleDir)
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
+  expect(migrations.length).toBeGreaterThan(0);
+  for (const file of migrations) {
+    const migration = readFileSync(join(drizzleDir, file), 'utf8');
     for (const statement of migration.split('--> statement-breakpoint')) {
       const trimmed = statement.trim();
       if (trimmed.length > 0) {
         database.exec(trimmed);
       }
     }
+  }
+}
+
+describe('migrations SQLite', () => {
+  test('crée les tables, la catégorie système et persiste une habitude', () => {
+    const database = new Database(':memory:');
+    applyMigrations(database);
 
     const tables = database
       .query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -24,6 +31,16 @@ describe('migration SQLite initiale', () => {
       .map((row) => row.name);
     expect(tables).toContain('habits');
     expect(tables).toContain('app_settings');
+    expect(tables).toContain('categories');
+
+    const systemCategory = database
+      .query<{ id: string; name: string; is_system: number }, []>(
+        'SELECT id, name, is_system FROM categories WHERE is_system = 1',
+      )
+      .all();
+    expect(systemCategory).toEqual([
+      { id: 'system-uncategorized', name: 'Non catégorisé', is_system: 1 },
+    ]);
 
     database
       .query(
@@ -46,5 +63,64 @@ describe('migration SQLite initiale', () => {
       fixed_time: '07:30',
       criticality: 'normal',
     });
+  });
+
+  test('persiste une catégorie utilisateur, décatégorie les habitudes actives et refuse un doublon exact', () => {
+    const database = new Database(':memory:');
+    applyMigrations(database);
+
+    database
+      .query(
+        `INSERT INTO categories (id, name, is_system, created_at, updated_at)
+         VALUES (?, ?, 0, ?, ?)`,
+      )
+      .run('cat-1', 'Santé', 10, 10);
+
+    const saved = database
+      .query<{ id: string; name: string }, [string]>('SELECT id, name FROM categories WHERE id = ?')
+      .get('cat-1');
+    expect(saved).toEqual({ id: 'cat-1', name: 'Santé' });
+
+    database
+      .query(
+        `INSERT INTO habits (id, name, recurrence_type, schedule_type, category_id, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('habit-active', 'Boire de l’eau', 'daily', 'day', 'cat-1', 1, 1, null);
+    database
+      .query(
+        `INSERT INTO habits (id, name, recurrence_type, schedule_type, category_id, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('habit-deleted', 'Ancienne habitude', 'daily', 'day', 'cat-1', 1, 1, 2);
+
+    database
+      .query('UPDATE habits SET category_id = NULL WHERE category_id = ? AND deleted_at IS NULL')
+      .run('cat-1');
+    database.query('DELETE FROM categories WHERE id = ?').run('cat-1');
+
+    const habits = database
+      .query<{ id: string; category_id: string | null }, []>(
+        'SELECT id, category_id FROM habits ORDER BY id',
+      )
+      .all();
+    expect(habits).toEqual([
+      { id: 'habit-active', category_id: null },
+      { id: 'habit-deleted', category_id: 'cat-1' },
+    ]);
+    expect(
+      database.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM categories').get(),
+    ).toEqual({ count: 1 });
+
+    expect(() =>
+      database
+        .query(
+          `INSERT INTO categories (id, name, is_system, created_at, updated_at)
+           VALUES (?, ?, 0, ?, ?)`,
+        )
+        .run('cat-2', 'Non catégorisé', 11, 11),
+    ).toThrow();
+
+    database.close();
   });
 });

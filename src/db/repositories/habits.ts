@@ -3,7 +3,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../client';
 import { habits, type HabitRow, type NewHabitRow } from '../schema';
 
-type Database = typeof db;
+type Database = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function listHabitRows(database: Database = db): HabitRow[] {
   return database
@@ -39,6 +39,18 @@ export function updateHabitRow(
     .returning()
     .get();
   return row ?? null;
+}
+
+export function clearHabitCategory(
+  categoryId: string,
+  updatedAt: number,
+  database: Database = db,
+): void {
+  database
+    .update(habits)
+    .set({ categoryId: null, updatedAt })
+    .where(and(eq(habits.categoryId, categoryId), isNull(habits.deletedAt)))
+    .run();
 }
 
 export function softDeleteHabitRow(id: string, deletedAt: number, database: Database = db): HabitRow | null {
