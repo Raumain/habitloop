@@ -14,6 +14,8 @@ export interface ThemeColors {
   dangerSoft: string;
   accent: string;
   overlay: string;
+  /** Palette de la heatmap : niveau 0 (vide) à 4 (maximum). */
+  heatmap: readonly [string, string, string, string, string];
 }
 
 export const lightColors: ThemeColors = {
@@ -30,6 +32,7 @@ export const lightColors: ThemeColors = {
   dangerSoft: '#FDECEA',
   accent: '#D97706',
   overlay: 'rgba(16, 32, 43, 0.45)',
+  heatmap: ['#EAF0F4', '#C9EDE8', '#8FD8CE', '#4CB8AA', '#0F766E'],
 };
 
 export const darkColors: ThemeColors = {
@@ -46,6 +49,7 @@ export const darkColors: ThemeColors = {
   dangerSoft: '#3A1D1D',
   accent: '#FBBF24',
   overlay: 'rgba(0, 0, 0, 0.6)',
+  heatmap: ['#1B2732', '#115E59', '#0F766E', '#14B8A6', '#5EEAD4'],
 };
 
 export const palettes: Record<ThemeMode, ThemeColors> = {
