@@ -14,7 +14,8 @@ Suivre ses habitudes et ses tâches au quotidien se disperse aujourd'hui entre p
 
 - Permettre de savoir en un coup d'œil ce qu'il reste à faire aujourd'hui et de cocher une entrée en un geste.
 - Rendre la régularité visible : heatmap façon GitHub (par défaut habitudes et tâches complétées, filtrable sur les habitudes seules ou les tâches seules), vues calendaires jour / semaine / mois, streaks.
-- Entretenir la motivation par une gamification lisible : 10 XP par habitude complétée, 5 XP par tâche complétée, niveaux progressifs (100 XP par niveau ; seuil cumulé pour atteindre le niveau n : 100 × (n−1)), streak globale de journée complète, streak par habitude sans manquement.
+- Entretenir la motivation par une gamification lisible : 10 XP par habitude complétée, 5 XP par tâche complétée, niveaux progressifs (100 XP par niveau ; seuil cumulé pour atteindre le niveau n : 100 × (n−1)), streak globale de journée complète, streak par habitude sans manquement. Supprimer un élément déjà complété retire l'XP gagnée et recalcule niveau, heatmap, statistiques et streaks (le niveau peut redescendre).
+- Permettre une suppression rapide et réversible : glisser une carte de tâche ou d'habitude vers la gauche révèle un bouton Supprimer, avec une snackbar permettant d'annuler et de restaurer l'élément et son XP.
 - Permettre de hiérarchiser les habitudes et les tâches avec trois niveaux de criticité (urgence) — « normal », « important », « urgent » — qui trient les éléments de chaque catégorie de l'accueil (le plus urgent en premier) et sont mis en évidence visuellement.
 - Garantir une expérience perçue comme soignée : animations fluides (60 fps), transitions, micro-interactions et retours haptiques.
 - Fonctionner 100 % hors-ligne, sans compte ni dépendance réseau au runtime, avec des données conservées sur l'appareil.
@@ -49,6 +50,8 @@ Suivre ses habitudes et ses tâches au quotidien se disperse aujourd'hui entre p
 - En tant qu'utilisateur, je veux gérer mes catégories (aucune catégorie prédéfinie, ajout, modification, suppression), afin d'organiser mes entrées selon mes propres thèmes.
 - En tant qu'utilisateur, je veux exporter mes données en JSON en choisissant la destination via un sélecteur système et pouvoir les restaurer via un sélecteur de fichier en remplaçant les données existantes, afin de sauvegarder ou retrouver mon suivi.
 - En tant qu'utilisateur, je veux choisir entre thème clair et thème sombre, afin d'utiliser l'app selon ma préférence.
+- En tant qu'utilisateur, je veux supprimer une tâche ou une habitude en glissant sa carte vers la gauche puis en tapant sur Supprimer, avec une snackbar permettant d'annuler pendant quelques secondes, afin de retirer un élément rapidement et sans risque de perte.
+- En tant qu'utilisateur, je veux que supprimer une tâche ou une habitude déjà complétée retire l'XP gagnée pour ses complétions et recalcule niveau, heatmap, statistiques et streaks, afin que ma progression reste cohérente avec mes données.
 
 ## Critères d'acceptation
 
@@ -70,7 +73,9 @@ Suivre ses habitudes et ses tâches au quotidien se disperse aujourd'hui entre p
 - Un rappel est configurable individuellement par habitude et par tâche ; à l'échéance, aucune notification n'est envoyée si l'élément est déjà complété, sinon la notification arrive dans un délai maximal de 30 minutes après l'heure prévue.
 - Les vues calendaires jour, semaine et mois affichent correctement les entrées planifiées, complétées et manquées.
 - Aucune catégorie utilisateur n'est prédéfinie ; les catégories peuvent être ajoutées, renommées et supprimées, et deux catégories ne peuvent pas porter le même nom. Une catégorie système « Non catégorisé » recueille les entrées sans catégorie et celles dont la catégorie a été supprimée ; elle ne peut être ni renommée ni supprimée.
-- La suppression d'une habitude conserve son historique pour les statistiques ; les habitudes supprimées restent incluses dans les données exportées.
+- La suppression d'une habitude conserve son historique pour les statistiques ; les habitudes supprimées restent incluses dans les données exportées, mais leurs complétions ne comptent plus dans l'XP, le niveau, la heatmap, les statistiques et les streaks.
+- Sur toute carte de tâche ou d'habitude (accueil onglets Tâches et Habitudes, écrans complets Tâches et Habitudes, y compris les éléments terminés), glisser vers la gauche révèle un bouton Supprimer ; un tap sur ce bouton supprime l'élément ; une snackbar permet d'annuler la suppression pendant quelques secondes et restaure l'élément et son XP. Le geste fonctionne hors ligne.
+- Supprimer une tâche ou une habitude déjà complétée retire l'XP gagnée pour ses complétions et déclenche un recalcul complet : XP totale, niveau (le niveau peut redescendre si l'XP passe sous un seuil), heatmap, statistiques et streaks. Supprimer un élément incomplet n'a aucun impact sur l'XP. L'annulation d'une suppression restaure l'élément, son XP et les données recalculées.
 - La planification d'une tâche ponctuelle à une date passée est impossible.
 - La heatmap affiche par défaut le nombre d'habitudes et de tâches marquées comme complétées pour chaque jour ; l'utilisateur peut basculer pour n'afficher que les habitudes ou que les tâches. Les statistiques affichent le niveau, l'XP, la streak globale et la streak par habitude, cohérents avec l'historique de complétion.
 - L'export JSON inclut l'ensemble des données de suivi : habitudes, tâches, catégories, occurrences, XP, niveaux, streaks et historique des habitudes supprimées.
