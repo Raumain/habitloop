@@ -1,3 +1,5 @@
+import { isHabitDueOnDate, type HabitRecurrence } from '../habits/schedule';
+
 export const ITEM_CARD_ACTIVATE_ACTION = 'activate';
 export const ITEM_CARD_EDIT_ACTION = 'edit';
 export const ITEM_CARD_EDIT_LABEL = 'Modifier';
@@ -27,4 +29,21 @@ export function resolveItemCardAction(actionName: string): ItemCardAction | null
 
 export function buildItemToggleLabel(name: string, completed: boolean): string {
   return completed ? `Retirer la marque de ${name}` : `Marquer ${name} comme fait`;
+}
+
+export const HABIT_NOT_DUE_TODAY_MESSAGE = 'Cette habitude n’est pas planifiée aujourd’hui.';
+
+export interface HabitToggleCheck {
+  allowed: boolean;
+  message: string | null;
+}
+
+export function checkHabitToggle(
+  habit: HabitRecurrence,
+  date: Date = new Date(),
+): HabitToggleCheck {
+  if (isHabitDueOnDate(habit, date)) {
+    return { allowed: true, message: null };
+  }
+  return { allowed: false, message: HABIT_NOT_DUE_TODAY_MESSAGE };
 }
