@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -24,6 +24,7 @@ import { ReminderField } from '@/components/reminder-field';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
   createHabit,
+  createHabitFormDefaults,
   deleteHabit,
   getHabitById,
   updateHabit,
@@ -64,6 +65,14 @@ export default function HabitFormScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const habitId = typeof params.id === 'string' ? params.id : '';
   const isNew = habitId === 'new';
+  const cancelledRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      cancelledRef.current = true;
+    },
+    [],
+  );
 
   const [initial] = useState<InitialHabitState>(() => {
     if (isNew) {
@@ -78,23 +87,26 @@ export default function HabitFormScreen() {
   });
 
   const foundHabit = initial.status === 'found' ? initial.habit : null;
+  const [defaults] = useState(() => createHabitFormDefaults());
 
-  const [name, setName] = useState(foundHabit?.name ?? '');
+  const [name, setName] = useState(foundHabit?.name ?? defaults.name);
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
-    foundHabit?.recurrenceType ?? 'daily',
+    foundHabit?.recurrenceType ?? defaults.recurrenceType,
   );
-  const [weekdays, setWeekdays] = useState<number[]>(foundHabit?.weekdays ?? []);
+  const [weekdays, setWeekdays] = useState<number[]>(foundHabit?.weekdays ?? defaults.weekdays);
   const [monthlyDay, setMonthlyDay] = useState(
     foundHabit?.monthlyDay !== null && foundHabit?.monthlyDay !== undefined
       ? String(foundHabit.monthlyDay)
-      : '',
+      : defaults.monthlyDay,
   );
   const [scheduleType, setScheduleType] = useState<ScheduleType>(
-    foundHabit?.scheduleType ?? 'day',
+    foundHabit?.scheduleType ?? defaults.scheduleType,
   );
-  const [fixedTime, setFixedTime] = useState(foundHabit?.fixedTime ?? '');
-  const [reminderEnabled, setReminderEnabled] = useState(foundHabit?.reminderEnabled ?? false);
-  const [reminderTime, setReminderTime] = useState(foundHabit?.reminderTime ?? '');
+  const [fixedTime, setFixedTime] = useState(foundHabit?.fixedTime ?? defaults.fixedTime);
+  const [reminderEnabled, setReminderEnabled] = useState(
+    foundHabit?.reminderEnabled ?? defaults.reminderEnabled,
+  );
+  const [reminderTime, setReminderTime] = useState(foundHabit?.reminderTime ?? defaults.reminderTime);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [errors, setErrors] = useState<HabitFormErrors>({});
   const [formError, setFormError] = useState<string | null>(
@@ -104,6 +116,7 @@ export default function HabitFormScreen() {
   const notFound = initial.status === 'missing';
 
   const goBack = () => {
+    cancelledRef.current = true;
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -174,6 +187,9 @@ export default function HabitFormScreen() {
             setPermissionError(NOTIFICATION_PERMISSION_DENIED_HINT);
           }
         }
+        if (cancelledRef.current) {
+          return;
+        }
         if (isNew) {
           createHabit(draft);
         } else {
@@ -219,11 +235,17 @@ export default function HabitFormScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Retour"
+          accessibilityState={{ disabled: saving }}
+          disabled={saving}
           hitSlop={8}
           onPress={goBack}
           style={({ pressed }) => [
             styles.backButton,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+              opacity: pressed || saving ? 0.5 : 1,
+            },
           ]}
         >
           <Text style={[styles.backIcon, { color: colors.text }]}>‹</Text>
@@ -365,6 +387,16 @@ export default function HabitFormScreen() {
               disabled={saving}
             />
 
+            {isNew ? (
+              <Button
+                title="Annuler"
+                variant="secondary"
+                onPress={goBack}
+                disabled={saving}
+                style={styles.cancelButton}
+              />
+            ) : null}
+
             {!isNew ? (
               <Button
                 title="Supprimer l’habitude"
@@ -423,6 +455,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: spacing.md,
     marginBottom: spacing.lg,
+  },
+  cancelButton: {
+    marginTop: spacing.md,
   },
   deleteButton: {
     marginTop: spacing.md,

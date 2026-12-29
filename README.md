@@ -40,8 +40,9 @@ npx expo export --platform android --output-dir dist
 - `src/modules/today/` — composition et tri de la liste du jour (habitudes dues et tâches à échéance) et bascule de complétion persistée
 - `src/modules/streaks/` — calcul local des séries (série globale de journées complètes et série par habitude sans manquement) à partir de l’historique `habits`, `tasks` et `completions`
 - `src/modules/stats/` — calcul local de la heatmap d’activité (une case par jour, du lundi au dimanche, sur les dernières semaines) à partir des complétions enregistrées, filtrable sur les habitudes et les tâches
+- `src/modules/quick-add/` — options du choix d’ajout rapide (Tâche / Habitude), routes des formulaires existants et onglet d’accueil cible
 - `src/theme/` — tokens clair/sombre, préférence de thème persistée et thème de navigation aligné sur la palette
-- `src/components/` — primitives d’interface (boutons avec retour haptique, champs, cartes, bascule de thème)
+- `src/components/` — primitives d’interface (boutons avec retour haptique, champs, cartes, bascule de thème, feuille d’ajout rapide)
 - `drizzle/` — migrations SQL générées et `migrations.js` consommé par `useMigrations`
 
 Les écrans ne dépendent que des modules métier ; aucune requête réseau n’est effectuée.
@@ -134,4 +135,13 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Fond de la vue racine Android mis à jour avec `expo-system-ui` (`SystemUI.setBackgroundColorAsync`) à chaque changement de thème, avant de masquer le splash screen ; `backgroundColor` global déclaré dans `app.json` pour la fenêtre Android.
 - Préférence de thème hydratée de façon synchrone après les migrations, avant le premier rendu de la navigation, afin d’éviter un flash du thème système au démarrage.
 - Aucune requête réseau ajoutée ; les transitions existantes (`slide_from_right`) restent actives et fluides hors ligne.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #13 — Ajouter rapidement une tâche ou une habitude
+
+- Bouton d’ajout rapide (`+`) toujours accessible sur l’accueil (`app/(tabs)/index.tsx`), au-dessus de la barre d’onglets ; il ouvre une feuille de choix thémée (`src/components/quick-add-sheet.tsx`) proposant exactement « Tâche » ou « Habitude », plus « Annuler ».
+- Choisir « Tâche » ouvre le formulaire complet existant `/task/new` ; choisir « Habitude » ouvre `/habit/new`. Les options et leurs routes sont décrites dans le module testable `src/modules/quick-add/`.
+- Valeurs par défaut sans champ nouveau (`src/modules/tasks/defaults.ts`, `src/modules/habits/defaults.ts`) : tâche à la date du jour (fuseau local), criticité « normal » et catégorie système « Non catégorisé » (`category_id NULL`) ; habitude quotidienne, sur la journée, sans rappel.
+- À la sélection d’un type, l’onglet correspondant de l’accueil devient actif : après enregistrement, le retour (`router.back()`) ramène sur l’accueil avec l’élément créé visible (rechargement au focus). Les formulaires de création proposent aussi un bouton « Annuler » explicite, en plus du retour, et n’écrivent rien tant que l’enregistrement n’a pas lieu.
+- Aucune requête réseau ajoutée : les créations passent par les services et repositories SQLite existants et sont conservées localement sur l’appareil.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

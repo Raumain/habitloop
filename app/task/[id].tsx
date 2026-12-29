@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -30,6 +30,7 @@ import {
   TASK_CRITICALITIES,
   TaskValidationError,
   createTask,
+  createTaskFormDefaults,
   deleteTask,
   formatDateInput,
   formatFrenchDate,
@@ -62,6 +63,14 @@ export default function TaskFormScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const taskId = typeof params.id === 'string' ? params.id : '';
   const isNew = taskId === 'new';
+  const cancelledRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      cancelledRef.current = true;
+    },
+    [],
+  );
 
   const [initial] = useState<InitialTaskState>(() => {
     if (isNew) {
@@ -76,6 +85,7 @@ export default function TaskFormScreen() {
   });
 
   const foundTask = initial.status === 'found' ? initial.task : null;
+  const [defaults] = useState(() => createTaskFormDefaults());
 
   const [categories] = useState<Category[]>(() => {
     try {
@@ -85,16 +95,20 @@ export default function TaskFormScreen() {
     }
   });
 
-  const [name, setName] = useState(foundTask?.name ?? '');
+  const [name, setName] = useState(foundTask?.name ?? defaults.name);
   const [dueDateInput, setDueDateInput] = useState(
-    foundTask ? formatFrenchDate(foundTask.dueDate) : formatFrenchDate(todayIsoDate()),
+    foundTask ? formatFrenchDate(foundTask.dueDate) : formatFrenchDate(defaults.dueDate),
   );
   const [criticality, setCriticality] = useState<TaskCriticality>(
-    foundTask?.criticality ?? 'normal',
+    foundTask?.criticality ?? defaults.criticality,
   );
-  const [categoryId, setCategoryId] = useState<string | null>(foundTask?.categoryId ?? null);
-  const [reminderEnabled, setReminderEnabled] = useState(foundTask?.reminderEnabled ?? false);
-  const [reminderTime, setReminderTime] = useState(foundTask?.reminderTime ?? '');
+  const [categoryId, setCategoryId] = useState<string | null>(
+    foundTask?.categoryId ?? defaults.categoryId,
+  );
+  const [reminderEnabled, setReminderEnabled] = useState(
+    foundTask?.reminderEnabled ?? defaults.reminderEnabled,
+  );
+  const [reminderTime, setReminderTime] = useState(foundTask?.reminderTime ?? defaults.reminderTime);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [errors, setErrors] = useState<TaskFormErrors>({});
   const [formError, setFormError] = useState<string | null>(
@@ -105,6 +119,7 @@ export default function TaskFormScreen() {
   const loadFailed = initial.status === 'error';
 
   const goBack = () => {
+    cancelledRef.current = true;
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -170,6 +185,9 @@ export default function TaskFormScreen() {
             setPermissionError(NOTIFICATION_PERMISSION_DENIED_HINT);
           }
         }
+        if (cancelledRef.current) {
+          return;
+        }
         if (isNew) {
           createTask(draft);
         } else {
@@ -219,11 +237,17 @@ export default function TaskFormScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Retour"
+          accessibilityState={{ disabled: saving }}
+          disabled={saving}
           hitSlop={8}
           onPress={goBack}
           style={({ pressed }) => [
             styles.backButton,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+              opacity: pressed || saving ? 0.5 : 1,
+            },
           ]}
         >
           <Text style={[styles.backIcon, { color: colors.text }]}>‹</Text>
@@ -336,6 +360,16 @@ export default function TaskFormScreen() {
               disabled={saving}
             />
 
+            {isNew ? (
+              <Button
+                title="Annuler"
+                variant="secondary"
+                onPress={goBack}
+                disabled={saving}
+                style={styles.cancelButton}
+              />
+            ) : null}
+
             {!isNew ? (
               <Button
                 title="Supprimer la tâche"
@@ -394,6 +428,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: spacing.md,
     marginBottom: spacing.lg,
+  },
+  cancelButton: {
+    marginTop: spacing.md,
   },
   deleteButton: {
     marginTop: spacing.md,
