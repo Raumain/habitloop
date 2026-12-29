@@ -10,6 +10,8 @@ const baseDraft: HabitDraft = {
   monthlyDay: null,
   scheduleType: 'day',
   fixedTime: null,
+  reminderEnabled: false,
+  reminderTime: null,
 };
 
 describe('validateHabitInput', () => {
@@ -23,6 +25,8 @@ describe('validateHabitInput', () => {
       monthlyDay: null,
       scheduleType: 'day',
       fixedTime: null,
+      reminderEnabled: false,
+      reminderTime: null,
     });
   });
 
@@ -121,5 +125,50 @@ describe('validateHabitInput', () => {
     expect(result.valid).toBe(true);
     expect(result.value?.monthlyDay).toBeNull();
     expect(result.value?.fixedTime).toBeNull();
+  });
+
+  test('accepte un rappel sur une habitude à heure fixe sans heure de rappel séparée', () => {
+    const result = validateHabitInput({
+      ...baseDraft,
+      scheduleType: 'fixed_time',
+      fixedTime: '07:30',
+      reminderEnabled: true,
+      reminderTime: '09:00',
+    });
+    expect(result.valid).toBe(true);
+    expect(result.value?.reminderEnabled).toBe(true);
+    expect(result.value?.reminderTime).toBeNull();
+  });
+
+  test('exige une heure de rappel valide pour une habitude sur la journée', () => {
+    const valid = validateHabitInput({
+      ...baseDraft,
+      reminderEnabled: true,
+      reminderTime: '09:15',
+    });
+    expect(valid.valid).toBe(true);
+    expect(valid.value?.reminderTime).toBe('09:15');
+
+    for (const reminderTime of ['', '25:00', '9h00', null]) {
+      const invalid = validateHabitInput({
+        ...baseDraft,
+        reminderEnabled: true,
+        reminderTime,
+      });
+      expect(invalid.valid).toBe(false);
+      expect(invalid.errors.reminderTime).toBe(
+        'Saisissez une heure de rappel valide au format HH:MM.',
+      );
+    }
+  });
+
+  test('ignore l’heure de rappel quand le rappel est désactivé', () => {
+    const result = validateHabitInput({
+      ...baseDraft,
+      reminderEnabled: false,
+      reminderTime: 'invalid',
+    });
+    expect(result.valid).toBe(true);
+    expect(result.value?.reminderTime).toBeNull();
   });
 });

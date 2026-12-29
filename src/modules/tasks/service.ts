@@ -12,6 +12,7 @@ import {
   listTaskRowsByDueDate,
   updateTaskRow,
 } from '@/db/repositories/tasks';
+import { refreshReminderForItem, removeReminderForItem } from '../notifications/service';
 import {
   validateTaskInput,
   type TaskFormErrors,
@@ -35,6 +36,8 @@ function rowToTask(row: TaskRow): Task {
     dueDate: row.dueDate,
     criticality: row.criticality as TaskCriticality,
     categoryId: row.categoryId,
+    reminderEnabled: row.reminderEnabled,
+    reminderTime: row.reminderTime,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -61,6 +64,8 @@ function toRowValues(input: TaskInput) {
     dueDate: input.dueDate,
     criticality: input.criticality,
     categoryId: input.categoryId,
+    reminderEnabled: input.reminderEnabled,
+    reminderTime: input.reminderTime,
   };
 }
 
@@ -86,7 +91,9 @@ export function createTask(draft: TaskDraft): Task {
     createdAt: now,
     updatedAt: now,
   });
-  return rowToTask(row);
+  const task = rowToTask(row);
+  void refreshReminderForItem('task', task.id).catch(() => undefined);
+  return task;
 }
 
 export function updateTask(id: string, draft: TaskDraft): Task {
@@ -102,6 +109,7 @@ export function updateTask(id: string, draft: TaskDraft): Task {
   if (!row) {
     throw new Error('Tâche introuvable.');
   }
+  void refreshReminderForItem('task', id).catch(() => undefined);
   return rowToTask(row);
 }
 
@@ -114,4 +122,5 @@ export function deleteTask(id: string): void {
     deleteCompletionRowsByItem('task', id, tx);
     deleteTaskRow(id, tx);
   });
+  void removeReminderForItem('task', id).catch(() => undefined);
 }

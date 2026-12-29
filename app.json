@@ -26,6 +26,13 @@
       "expo-router",
       "expo-sqlite",
       [
+        "expo-notifications",
+        {
+          "color": "#0F766E",
+          "defaultChannel": "habit-reminders"
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

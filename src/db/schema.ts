@@ -26,6 +26,8 @@ export const habits = sqliteTable(
       .notNull()
       .default('normal'),
     categoryId: text('category_id'),
+    reminderEnabled: integer('reminder_enabled', { mode: 'boolean' }).notNull().default(false),
+    reminderTime: text('reminder_time'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
     deletedAt: integer('deleted_at'),
@@ -43,6 +45,8 @@ export const tasks = sqliteTable(
       .notNull()
       .default('normal'),
     categoryId: text('category_id'),
+    reminderEnabled: integer('reminder_enabled', { mode: 'boolean' }).notNull().default(false),
+    reminderTime: text('reminder_time'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
   },

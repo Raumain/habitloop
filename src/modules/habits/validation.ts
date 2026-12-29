@@ -19,6 +19,7 @@ export interface HabitFormErrors {
   monthlyDay?: string;
   scheduleType?: string;
   fixedTime?: string;
+  reminderTime?: string;
 }
 
 export interface HabitValidationResult {
@@ -28,6 +29,22 @@ export interface HabitValidationResult {
 }
 
 export const FIXED_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Décode les jours de la semaine stockés en JSON (1 = lundi … 7 = dimanche). */
+export function parseWeekdays(raw: string | null): number[] {
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7);
+  } catch {
+    return [];
+  }
+}
 
 function isRecurrenceType(value: unknown): value is RecurrenceType {
   return typeof value === 'string' && (RECURRENCE_TYPES as readonly string[]).includes(value);
@@ -93,6 +110,20 @@ export function validateHabitInput(draft: HabitDraft): HabitValidationResult {
     }
   }
 
+  const reminderEnabled = Boolean(draft.reminderEnabled);
+  let reminderTime: string | null = null;
+  if (reminderEnabled && draft.scheduleType === 'day') {
+    // Une habitude à heure fixe rappelle à son heure fixe ; le créneau « sur la journée »
+    // exige donc sa propre heure de rappel.
+    const rawReminderTime =
+      typeof draft.reminderTime === 'string' ? draft.reminderTime.trim() : '';
+    if (!FIXED_TIME_PATTERN.test(rawReminderTime)) {
+      errors.reminderTime = 'Saisissez une heure de rappel valide au format HH:MM.';
+    } else {
+      reminderTime = rawReminderTime;
+    }
+  }
+
   const valid = Object.keys(errors).length === 0;
   if (!valid) {
     return { valid, errors };
@@ -108,6 +139,8 @@ export function validateHabitInput(draft: HabitDraft): HabitValidationResult {
       monthlyDay,
       scheduleType: draft.scheduleType,
       fixedTime,
+      reminderEnabled,
+      reminderTime,
     },
   };
 }

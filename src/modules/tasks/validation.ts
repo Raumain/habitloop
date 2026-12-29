@@ -1,4 +1,5 @@
 import { SYSTEM_CATEGORY_ID } from '../categories/types';
+import { FIXED_TIME_PATTERN } from '../habits/validation';
 import {
   TASK_CRITICALITIES,
   type TaskCriticality,
@@ -16,6 +17,7 @@ export interface TaskFormErrors {
   dueDate?: string;
   criticality?: string;
   categoryId?: string;
+  reminderTime?: string;
 }
 
 export interface TaskValidationResult {
@@ -153,6 +155,18 @@ export function validateTaskInput(
     }
   }
 
+  const reminderEnabled = Boolean(draft.reminderEnabled);
+  let reminderTime: string | null = null;
+  if (reminderEnabled) {
+    const rawReminderTime =
+      typeof draft.reminderTime === 'string' ? draft.reminderTime.trim() : '';
+    if (!FIXED_TIME_PATTERN.test(rawReminderTime)) {
+      errors.reminderTime = 'Saisissez une heure de rappel valide au format HH:MM.';
+    } else {
+      reminderTime = rawReminderTime;
+    }
+  }
+
   const valid = Object.keys(errors).length === 0;
   if (!valid) {
     return { valid, errors };
@@ -161,6 +175,6 @@ export function validateTaskInput(
   return {
     valid,
     errors,
-    value: { name, dueDate, criticality, categoryId },
+    value: { name, dueDate, criticality, categoryId, reminderEnabled, reminderTime },
   };
 }

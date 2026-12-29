@@ -218,4 +218,55 @@ describe('migrations SQLite', () => {
 
     database.close();
   });
+
+  test('persiste les champs de rappel des habitudes et des tâches', () => {
+    const database = new Database(':memory:');
+    applyMigrations(database);
+
+    database
+      .query(
+        `INSERT INTO habits (id, name, recurrence_type, schedule_type, fixed_time, reminder_enabled, reminder_time, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('habit-reminder', 'Boire de l’eau', 'daily', 'fixed_time', '07:30', 1, null, 1, 1);
+    database
+      .query(
+        `INSERT INTO habits (id, name, recurrence_type, schedule_type, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run('habit-no-reminder', 'Lecture', 'daily', 'day', 1, 1);
+    database
+      .query(
+        `INSERT INTO tasks (id, name, due_date, criticality, reminder_enabled, reminder_time, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('task-reminder', 'Dentiste', '2026-12-30', 'urgent', 1, '18:00', 1, 1);
+
+    expect(
+      database
+        .query<
+          { reminder_enabled: number; reminder_time: string | null },
+          [string]
+        >('SELECT reminder_enabled, reminder_time FROM habits WHERE id = ?')
+        .get('habit-reminder'),
+    ).toEqual({ reminder_enabled: 1, reminder_time: null });
+    expect(
+      database
+        .query<
+          { reminder_enabled: number; reminder_time: string | null },
+          [string]
+        >('SELECT reminder_enabled, reminder_time FROM habits WHERE id = ?')
+        .get('habit-no-reminder'),
+    ).toEqual({ reminder_enabled: 0, reminder_time: null });
+    expect(
+      database
+        .query<
+          { reminder_enabled: number; reminder_time: string | null },
+          [string]
+        >('SELECT reminder_enabled, reminder_time FROM tasks WHERE id = ?')
+        .get('task-reminder'),
+    ).toEqual({ reminder_enabled: 1, reminder_time: '18:00' });
+
+    database.close();
+  });
 });

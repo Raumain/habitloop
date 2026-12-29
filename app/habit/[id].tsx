@@ -20,6 +20,7 @@ import {
   WeekdayPicker,
   formatTimeInput,
 } from '@/components/form-controls';
+import { ReminderField } from '@/components/reminder-field';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
   createHabit,
@@ -32,6 +33,11 @@ import {
   type RecurrenceType,
   type ScheduleType,
 } from '@/modules/habits';
+import {
+  DEFAULT_REMINDER_TIME,
+  NOTIFICATION_PERMISSION_DENIED_HINT,
+  requestNotificationPermission,
+} from '@/modules/notifications';
 import { spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -87,6 +93,9 @@ export default function HabitFormScreen() {
     foundHabit?.scheduleType ?? 'day',
   );
   const [fixedTime, setFixedTime] = useState(foundHabit?.fixedTime ?? '');
+  const [reminderEnabled, setReminderEnabled] = useState(foundHabit?.reminderEnabled ?? false);
+  const [reminderTime, setReminderTime] = useState(foundHabit?.reminderTime ?? '');
+  const [permissionError, setPermissionError] = useState<string | null>(null);
   const [errors, setErrors] = useState<HabitFormErrors>({});
   const [formError, setFormError] = useState<string | null>(
     initial.status === 'error' ? 'Impossible de charger cette habitude.' : null,
@@ -117,6 +126,21 @@ export default function HabitFormScreen() {
     clearError('weekdays');
   };
 
+  const handleReminderToggle = (enabled: boolean) => {
+    setReminderEnabled(enabled);
+    clearError('reminderTime');
+    if (!enabled) {
+      setPermissionError(null);
+      return;
+    }
+    if (scheduleType === 'day' && reminderTime.trim().length === 0) {
+      setReminderTime(DEFAULT_REMINDER_TIME);
+    }
+    void requestNotificationPermission().then((state) => {
+      setPermissionError(state.granted ? null : NOTIFICATION_PERMISSION_DENIED_HINT);
+    });
+  };
+
   const handleSave = () => {
     if (saving) {
       return;
@@ -129,6 +153,8 @@ export default function HabitFormScreen() {
       monthlyDay,
       scheduleType,
       fixedTime,
+      reminderEnabled,
+      reminderTime: scheduleType === 'day' ? reminderTime : null,
     };
     const result = validateHabitInput(draft);
     setErrors(result.errors);
@@ -138,20 +164,30 @@ export default function HabitFormScreen() {
     }
 
     setSaving(true);
-    try {
-      if (isNew) {
-        createHabit(draft);
-      } else {
-        updateHabit(habitId, draft);
+    void (async () => {
+      try {
+        if (reminderEnabled) {
+          // L'autorisation est redemandée si nécessaire ; en cas de refus,
+          // l'habitude reste enregistrée et utilisable, sans rappel programmé.
+          const state = await requestNotificationPermission();
+          if (!state.granted) {
+            setPermissionError(NOTIFICATION_PERMISSION_DENIED_HINT);
+          }
+        }
+        if (isNew) {
+          createHabit(draft);
+        } else {
+          updateHabit(habitId, draft);
+        }
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        goBack();
+      } catch {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setFormError("L’enregistrement de l’habitude a échoué. Réessayez.");
+      } finally {
+        setSaving(false);
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      goBack();
-    } catch {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setFormError("L’enregistrement de l’habitude a échoué. Réessayez.");
-    } finally {
-      setSaving(false);
-    }
+    })();
   };
 
   const handleDelete = () => {
@@ -283,7 +319,11 @@ export default function HabitFormScreen() {
                   ...current,
                   scheduleType: undefined,
                   fixedTime: undefined,
+                  reminderTime: undefined,
                 }));
+                if (value === 'day' && reminderEnabled && reminderTime.trim().length === 0) {
+                  setReminderTime(DEFAULT_REMINDER_TIME);
+                }
               }}
               error={errors.scheduleType}
             />
@@ -303,6 +343,21 @@ export default function HabitFormScreen() {
                 hint="Format 24 h, par exemple 07:30."
               />
             ) : null}
+
+            <ReminderField
+              enabled={reminderEnabled}
+              onToggle={handleReminderToggle}
+              time={reminderTime}
+              onTimeChange={(value) => {
+                setReminderTime(value);
+                clearError('reminderTime');
+              }}
+              showTimeInput={scheduleType === 'day'}
+              fixedTime={scheduleType === 'fixed_time' ? fixedTime : null}
+              error={errors.reminderTime}
+              hint="Le rappel est envoyé uniquement les jours où l’habitude est due, et jamais si elle est déjà complétée."
+              permissionError={permissionError}
+            />
 
             <Button
               title={isNew ? 'Enregistrer l’habitude' : 'Enregistrer les modifications'}

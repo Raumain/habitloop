@@ -19,6 +19,8 @@ const baseDraft: TaskDraft = {
   dueDate: '2026-12-30',
   criticality: 'normal',
   categoryId: null,
+  reminderEnabled: false,
+  reminderTime: null,
 };
 
 const options = {
@@ -35,6 +37,8 @@ describe('validateTaskInput', () => {
       dueDate: '2026-12-30',
       criticality: 'normal',
       categoryId: null,
+      reminderEnabled: false,
+      reminderTime: null,
     });
   });
 
@@ -129,6 +133,34 @@ describe('validateTaskInput', () => {
     );
     expect(result.valid).toBe(false);
     expect(result.errors.criticality).toBe('Choisissez un niveau de criticité.');
+  });
+
+  test('valide l’heure de rappel d’une tâche', () => {
+    const valid = validateTaskInput(
+      { ...baseDraft, reminderEnabled: true, reminderTime: '18:45' },
+      options,
+    );
+    expect(valid.valid).toBe(true);
+    expect(valid.value?.reminderEnabled).toBe(true);
+    expect(valid.value?.reminderTime).toBe('18:45');
+
+    const invalid = validateTaskInput(
+      { ...baseDraft, reminderEnabled: true, reminderTime: '99:99' },
+      options,
+    );
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors.reminderTime).toBe(
+      'Saisissez une heure de rappel valide au format HH:MM.',
+    );
+  });
+
+  test('ignore l’heure de rappel quand le rappel est désactivé', () => {
+    const result = validateTaskInput(
+      { ...baseDraft, reminderEnabled: false, reminderTime: '18:45' },
+      options,
+    );
+    expect(result.valid).toBe(true);
+    expect(result.value?.reminderTime).toBeNull();
   });
 });
 

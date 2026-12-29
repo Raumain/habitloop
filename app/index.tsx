@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -13,6 +13,12 @@ import {
   listCategories,
   type Category,
 } from '@/modules/categories';
+import {
+  NOTIFICATION_PERMISSION_ERROR_MESSAGE,
+  getNotificationPermissionState,
+  reconcileReminders,
+  requestNotificationPermission,
+} from '@/modules/notifications';
 import { toLocalIsoDate } from '@/modules/tasks';
 import {
   formatLongFrenchDate,
@@ -34,6 +40,8 @@ export default function TodayScreen() {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [permissionBusy, setPermissionBusy] = useState(false);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const displayedDayRef = useRef(toLocalIsoDate(new Date()));
   const todayLabel = formatLongFrenchDate(todayDate);
@@ -53,17 +61,44 @@ export default function TodayScreen() {
     }
   }, []);
 
+  const refreshPermission = useCallback(async () => {
+    const state = await getNotificationPermissionState();
+    // « undetermined » correspond à la demande d'autorisation en cours au premier lancement.
+    setPermissionDenied(state.status === 'denied');
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       reload();
+      void refreshPermission();
       const timer = setInterval(() => {
+        void refreshPermission();
         if (toLocalIsoDate(new Date()) !== displayedDayRef.current) {
           reload();
         }
       }, 30_000);
       return () => clearInterval(timer);
-    }, [reload]),
+    }, [reload, refreshPermission]),
   );
+
+  const handleRequestPermission = async () => {
+    setPermissionBusy(true);
+    try {
+      const state = await requestNotificationPermission();
+      if (state.granted) {
+        await reconcileReminders();
+        setPermissionDenied(false);
+      } else {
+        setPermissionDenied(true);
+        if (!state.canAskAgain) {
+          // Refus définitif : seul le passage par les réglages système peut réautoriser.
+          await Linking.openSettings();
+        }
+      }
+    } finally {
+      setPermissionBusy(false);
+    }
+  };
 
   const categoryName = (categoryId: string | null): string | null => {
     if (!categoryId) {
@@ -211,6 +246,21 @@ export default function TodayScreen() {
       {actionError ? (
         <View style={[styles.messageCard, { backgroundColor: colors.dangerSoft }]}>
           <Text style={[styles.messageText, { color: colors.danger }]}>{actionError}</Text>
+        </View>
+      ) : null}
+
+      {permissionDenied ? (
+        <View style={[styles.messageCard, { backgroundColor: colors.dangerSoft }]}>
+          <Text accessibilityLiveRegion="polite" style={[styles.messageText, { color: colors.danger }]}>
+            {NOTIFICATION_PERMISSION_ERROR_MESSAGE}
+          </Text>
+          <Button
+            title="Autoriser les notifications"
+            variant="secondary"
+            onPress={() => void handleRequestPermission()}
+            disabled={permissionBusy}
+            style={styles.retryButton}
+          />
         </View>
       ) : null}
 

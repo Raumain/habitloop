@@ -16,8 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { CategoryPicker } from '@/components/category-picker';
 import { SegmentedControl, TextField } from '@/components/form-controls';
+import { ReminderField } from '@/components/reminder-field';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { listCategories, type Category } from '@/modules/categories';
+import {
+  DEFAULT_REMINDER_TIME,
+  NOTIFICATION_PERMISSION_DENIED_HINT,
+  requestNotificationPermission,
+} from '@/modules/notifications';
 import {
   CRITICALITY_LABELS,
   MAX_TASK_NAME_LENGTH,
@@ -87,6 +93,9 @@ export default function TaskFormScreen() {
     foundTask?.criticality ?? 'normal',
   );
   const [categoryId, setCategoryId] = useState<string | null>(foundTask?.categoryId ?? null);
+  const [reminderEnabled, setReminderEnabled] = useState(foundTask?.reminderEnabled ?? false);
+  const [reminderTime, setReminderTime] = useState(foundTask?.reminderTime ?? '');
+  const [permissionError, setPermissionError] = useState<string | null>(null);
   const [errors, setErrors] = useState<TaskFormErrors>({});
   const [formError, setFormError] = useState<string | null>(
     initial.status === 'error' ? 'Impossible de charger cette tâche.' : null,
@@ -116,7 +125,24 @@ export default function TaskFormScreen() {
       dueDate: parsed ?? dueDateInput.trim(),
       criticality,
       categoryId,
+      reminderEnabled,
+      reminderTime,
     };
+  };
+
+  const handleReminderToggle = (enabled: boolean) => {
+    setReminderEnabled(enabled);
+    clearError('reminderTime');
+    if (!enabled) {
+      setPermissionError(null);
+      return;
+    }
+    if (reminderTime.trim().length === 0) {
+      setReminderTime(DEFAULT_REMINDER_TIME);
+    }
+    void requestNotificationPermission().then((state) => {
+      setPermissionError(state.granted ? null : NOTIFICATION_PERMISSION_DENIED_HINT);
+    });
   };
 
   const handleSave = () => {
@@ -136,24 +162,32 @@ export default function TaskFormScreen() {
     }
 
     setSaving(true);
-    try {
-      if (isNew) {
-        createTask(draft);
-      } else {
-        updateTask(taskId, draft);
+    void (async () => {
+      try {
+        if (reminderEnabled) {
+          const state = await requestNotificationPermission();
+          if (!state.granted) {
+            setPermissionError(NOTIFICATION_PERMISSION_DENIED_HINT);
+          }
+        }
+        if (isNew) {
+          createTask(draft);
+        } else {
+          updateTask(taskId, draft);
+        }
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        goBack();
+      } catch (error) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        if (error instanceof TaskValidationError) {
+          setErrors(error.errors);
+        } else {
+          setFormError("L’enregistrement de la tâche a échoué. Réessayez.");
+        }
+      } finally {
+        setSaving(false);
       }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      goBack();
-    } catch (error) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      if (error instanceof TaskValidationError) {
-        setErrors(error.errors);
-      } else {
-        setFormError("L’enregistrement de la tâche a échoué. Réessayez.");
-      }
-    } finally {
-      setSaving(false);
-    }
+    })();
   };
 
   const handleDelete = () => {
@@ -280,6 +314,20 @@ export default function TaskFormScreen() {
                 clearError('categoryId');
               }}
               error={errors.categoryId}
+            />
+
+            <ReminderField
+              enabled={reminderEnabled}
+              onToggle={handleReminderToggle}
+              time={reminderTime}
+              onTimeChange={(value) => {
+                setReminderTime(value);
+                clearError('reminderTime');
+              }}
+              showTimeInput
+              error={errors.reminderTime}
+              hint="Le rappel est envoyé le jour de l’échéance, et jamais si la tâche est déjà complétée."
+              permissionError={permissionError}
             />
 
             <Button
