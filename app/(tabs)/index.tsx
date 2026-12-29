@@ -216,7 +216,7 @@ export default function TodayScreen() {
   }`;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <View style={styles.headerText}>
@@ -240,68 +240,6 @@ export default function TodayScreen() {
             <Text style={[styles.icon, { color: colors.text }]}>⚙︎</Text>
           </Pressable>
           <ThemeToggle />
-        </View>
-        <View style={styles.navRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Consulter le calendrier"
-            onPress={() => router.push('/calendar')}
-            style={({ pressed }) => [
-              styles.navButton,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.navLabel, { color: colors.text }]}>Calendrier</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Gérer les habitudes"
-            onPress={() => router.push('/habits')}
-            style={({ pressed }) => [
-              styles.navButton,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.navLabel, { color: colors.text }]}>Habitudes</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Gérer les tâches"
-            onPress={() => router.push('/tasks')}
-            style={({ pressed }) => [
-              styles.navButton,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.navLabel, { color: colors.text }]}>Tâches</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Voir les statistiques"
-            onPress={() => router.push('/stats')}
-            style={({ pressed }) => [
-              styles.navButton,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.navLabel, { color: colors.text }]}>Stats</Text>
-          </Pressable>
         </View>
       </View>
 
@@ -587,25 +525,6 @@ const styles = StyleSheet.create({
   icon: {
     fontSize: 18,
     fontWeight: '600',
-  },
-  navRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  navButton: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    minHeight: 40,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  navLabel: {
-    fontSize: typography.small,
-    fontWeight: '700',
   },
   tabBar: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActivityHeatmap } from '@/components/activity-heatmap';
@@ -27,7 +27,6 @@ function formatDays(count: number): string {
 }
 
 export default function StatsScreen() {
-  const router = useRouter();
   const { colors } = useTheme();
   const [summary, setSummary] = useState<GamificationSummary | null>(() => {
     try {
@@ -79,14 +78,6 @@ export default function StatsScreen() {
     }, [reload]),
   );
 
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/');
-    }
-  };
-
   const percent = summary ? Math.round(summary.progress * 100) : 0;
   const nextLevel = summary ? summary.level + 1 : 2;
   const progressLabel = summary
@@ -106,25 +97,9 @@ export default function StatsScreen() {
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: colors.background }]}
-      edges={['top', 'bottom']}
+      edges={['top']}
     >
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Retour à Aujourd’hui"
-          hitSlop={8}
-          onPress={goBack}
-          style={({ pressed }) => [
-            styles.backButton,
-            {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.border,
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.backIcon, { color: colors.text }]}>‹</Text>
-        </Pressable>
         <View style={styles.headerText}>
           <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
             Statistiques
@@ -383,19 +358,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.sm,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backIcon: {
-    fontSize: 22,
-    fontWeight: '700',
-    lineHeight: 24,
   },
   headerText: {
     flex: 1,
