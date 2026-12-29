@@ -10,6 +10,7 @@ import {
   updateCategoryRow,
 } from '@/db/repositories/categories';
 import { clearHabitCategory } from '@/db/repositories/habits';
+import { clearTaskCategory } from '@/db/repositories/tasks';
 import {
   SYSTEM_CATEGORY_ID,
   SYSTEM_CATEGORY_NAME,
@@ -144,6 +145,7 @@ export function deleteCategory(id: string): void {
   const now = Date.now();
   db.transaction((tx) => {
     clearHabitCategory(id, now, tx);
+    clearTaskCategory(id, now, tx);
     deleteCategoryRow(id, tx);
   });
 }

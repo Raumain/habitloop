@@ -57,3 +57,12 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 - Unicité des noms contrôlée sans tenir compte de la casse ni des espaces superflus, en plus d’un index unique SQL.
 - Convention de données : « sans catégorie » est représenté par `category_id NULL` (catégorie système uniquement affichée) ; les habitudes supprimées logiquement conservent leur `category_id` d’origine pour leur historique.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #3 — Ajouter une tâche ponctuelle catégorisée
+
+- Accès à la liste des tâches depuis l’écran Habitudes (bouton « Tâches »), création / modification / suppression dans `app/tasks.tsx` et `app/task/[id].tsx`.
+- Une tâche porte un nom, une date d’échéance (`JJ/MM/AAAA` saisie, stockée en date locale `AAAA-MM-JJ` dans `tasks.due_date`), une criticité (`normal`, `important`, `urgent`) et une catégorie existante (sélection parmi les catégories ; « Non catégorisé » stocké comme `category_id NULL`, suppression d’une catégorie → tâches liées décatégorisées).
+- Validation : date d’échéance obligatoire et jamais dans le passé (une tâche déjà en retard peut conserver sa date existante lors d’une modification) ; catégorie existante vérifiée.
+- Migration `drizzle/0002_amusing_tyrannus.sql` (table `tasks` et index sur `due_date` et `category_id`), module `src/modules/tasks/`, repository `src/db/repositories/tasks.ts`.
+- Données conservées localement dans SQLite, aucune requête réseau.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.

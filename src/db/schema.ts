@@ -33,6 +33,25 @@ export const habits = sqliteTable(
   (table) => [index('habits_deleted_at_idx').on(table.deletedAt)],
 );
 
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    dueDate: text('due_date').notNull(),
+    criticality: text('criticality', { enum: ['normal', 'important', 'urgent'] })
+      .notNull()
+      .default('normal'),
+    categoryId: text('category_id'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('tasks_due_date_idx').on(table.dueDate),
+    index('tasks_category_id_idx').on(table.categoryId),
+  ],
+);
+
 export const appSettings = sqliteTable('app_settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
@@ -42,4 +61,6 @@ export type CategoryRow = typeof categories.$inferSelect;
 export type NewCategoryRow = typeof categories.$inferInsert;
 export type HabitRow = typeof habits.$inferSelect;
 export type NewHabitRow = typeof habits.$inferInsert;
+export type TaskRow = typeof tasks.$inferSelect;
+export type NewTaskRow = typeof tasks.$inferInsert;
 export type AppSettingRow = typeof appSettings.$inferSelect;

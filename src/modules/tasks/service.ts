@@ -1,0 +1,111 @@
+import * as Crypto from 'expo-crypto';
+
+import type { TaskRow } from '@/db/schema';
+import { listCategoryRows } from '@/db/repositories/categories';
+import {
+  deleteTaskRow,
+  getTaskRowById,
+  insertTaskRow,
+  listTaskRows,
+  listTaskRowsByDueDate,
+  updateTaskRow,
+} from '@/db/repositories/tasks';
+import {
+  validateTaskInput,
+  type TaskFormErrors,
+} from './validation';
+import type { Task, TaskCriticality, TaskDraft, TaskInput } from './types';
+
+export class TaskValidationError extends Error {
+  readonly errors: TaskFormErrors;
+
+  constructor(errors: TaskFormErrors) {
+    super('Les informations de la tâche sont invalides.');
+    this.name = 'TaskValidationError';
+    this.errors = errors;
+  }
+}
+
+function rowToTask(row: TaskRow): Task {
+  return {
+    id: row.id,
+    name: row.name,
+    dueDate: row.dueDate,
+    criticality: row.criticality as TaskCriticality,
+    categoryId: row.categoryId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function existingCategoryIds(): string[] {
+  return listCategoryRows().map((row) => row.id);
+}
+
+function validated(draft: TaskDraft, currentDueDate: string | null = null): TaskInput {
+  const result = validateTaskInput(draft, {
+    existingCategoryIds: existingCategoryIds(),
+    currentDueDate,
+  });
+  if (!result.valid || !result.value) {
+    throw new TaskValidationError(result.errors);
+  }
+  return result.value;
+}
+
+function toRowValues(input: TaskInput) {
+  return {
+    name: input.name,
+    dueDate: input.dueDate,
+    criticality: input.criticality,
+    categoryId: input.categoryId,
+  };
+}
+
+export function listTasks(): Task[] {
+  return listTaskRows().map(rowToTask);
+}
+
+export function listTasksByDueDate(dueDate: string): Task[] {
+  return listTaskRowsByDueDate(dueDate).map(rowToTask);
+}
+
+export function getTaskById(id: string): Task | null {
+  const row = getTaskRowById(id);
+  return row ? rowToTask(row) : null;
+}
+
+export function createTask(draft: TaskDraft): Task {
+  const input = validated(draft);
+  const now = Date.now();
+  const row = insertTaskRow({
+    id: Crypto.randomUUID(),
+    ...toRowValues(input),
+    createdAt: now,
+    updatedAt: now,
+  });
+  return rowToTask(row);
+}
+
+export function updateTask(id: string, draft: TaskDraft): Task {
+  const existing = getTaskRowById(id);
+  if (!existing) {
+    throw new Error('Tâche introuvable.');
+  }
+  const input = validated(draft, existing.dueDate);
+  const row = updateTaskRow(id, {
+    ...toRowValues(input),
+    updatedAt: Date.now(),
+  });
+  if (!row) {
+    throw new Error('Tâche introuvable.');
+  }
+  return rowToTask(row);
+}
+
+export function deleteTask(id: string): void {
+  const row = deleteTaskRow(id);
+  if (!row) {
+    throw new Error('Tâche introuvable.');
+  }
+}

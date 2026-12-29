@@ -32,6 +32,7 @@ describe('migrations SQLite', () => {
     expect(tables).toContain('habits');
     expect(tables).toContain('app_settings');
     expect(tables).toContain('categories');
+    expect(tables).toContain('tasks');
 
     const systemCategory = database
       .query<{ id: string; name: string; is_system: number }, []>(
@@ -120,6 +121,57 @@ describe('migrations SQLite', () => {
         )
         .run('cat-2', 'Non catégorisé', 11, 11),
     ).toThrow();
+
+    database.close();
+  });
+
+  test('persiste une tâche ponctuelle catégorisée et la décatégorise quand sa catégorie est supprimée', () => {
+    const database = new Database(':memory:');
+    applyMigrations(database);
+
+    database
+      .query(
+        `INSERT INTO categories (id, name, is_system, created_at, updated_at)
+         VALUES (?, ?, 0, ?, ?)`,
+      )
+      .run('cat-1', 'Santé', 10, 10);
+
+    database
+      .query(
+        `INSERT INTO tasks (id, name, due_date, criticality, category_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run('task-1', 'Dentiste', '2026-12-30', 'urgent', 'cat-1', 1, 1);
+
+    const saved = database
+      .query<
+        {
+          name: string;
+          due_date: string;
+          criticality: string;
+          category_id: string | null;
+        },
+        [string]
+      >('SELECT name, due_date, criticality, category_id FROM tasks WHERE id = ?')
+      .get('task-1');
+    expect(saved).toEqual({
+      name: 'Dentiste',
+      due_date: '2026-12-30',
+      criticality: 'urgent',
+      category_id: 'cat-1',
+    });
+
+    database
+      .query('UPDATE tasks SET category_id = NULL, updated_at = 2 WHERE category_id = ?')
+      .run('cat-1');
+    database.query('DELETE FROM categories WHERE id = ?').run('cat-1');
+
+    const cleared = database
+      .query<{ category_id: string | null; updated_at: number }, [string]>(
+        'SELECT category_id, updated_at FROM tasks WHERE id = ?',
+      )
+      .get('task-1');
+    expect(cleared).toEqual({ category_id: null, updated_at: 2 });
 
     database.close();
   });
