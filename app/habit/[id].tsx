@@ -98,7 +98,7 @@ export default function HabitFormScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/');
+      router.replace('/habits');
     }
   };
 

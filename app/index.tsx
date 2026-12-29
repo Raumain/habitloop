@@ -1,27 +1,51 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { HabitCard } from '@/components/habit-card';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { listHabits, type Habit } from '@/modules/habits';
+import { TodayItemCard } from '@/components/today-item-card';
+import {
+  SYSTEM_CATEGORY_NAME,
+  isSystemCategory,
+  listCategories,
+  type Category,
+} from '@/modules/categories';
+import {
+  formatLongFrenchDate,
+  listTodayItems,
+  summarizeToday,
+  toggleCompletionInList,
+  toggleTodayItemCompleted,
+  type TodayItem,
+} from '@/modules/today';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
-export default function HabitListScreen() {
+export default function TodayScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [habits, setHabits] = useState<Habit[]>([]);
+  const [items, setItems] = useState<TodayItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [todayLabel, setTodayLabel] = useState(() => formatLongFrenchDate(new Date()));
+  const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
-      setHabits(listHabits());
+      const now = new Date();
+      setTodayLabel(formatLongFrenchDate(now));
+      setItems(listTodayItems(now));
+      setCategories(listCategories());
       setLoadError(null);
+      setActionError(null);
+      setLoaded(true);
     } catch {
-      setLoadError('Impossible de charger les habitudes enregistrées.');
+      setLoadError('Impossible de charger la liste du jour.');
     }
   }, []);
 
@@ -31,45 +55,97 @@ export default function HabitListScreen() {
     }, [reload]),
   );
 
-  const openNewHabit = () => {
-    router.push('/habit/new');
+  const categoryName = (categoryId: string | null): string | null => {
+    if (!categoryId) {
+      return null;
+    }
+    const match = categories.find(
+      (category) => category.id === categoryId && !isSystemCategory(category),
+    );
+    return match?.name ?? SYSTEM_CATEGORY_NAME;
   };
+
+  const openItem = (item: TodayItem) => {
+    if (item.kind === 'habit') {
+      router.push({ pathname: '/habit/[id]', params: { id: item.id } });
+    } else {
+      router.push({ pathname: '/task/[id]', params: { id: item.id } });
+    }
+  };
+
+  const handleToggle = (item: TodayItem) => {
+    if (pendingKey === item.key) {
+      return;
+    }
+    const nextCompleted = !item.completed;
+    setActionError(null);
+    setPendingKey(item.key);
+    setItems((current) =>
+      toggleCompletionInList(
+        current,
+        item.kind,
+        item.id,
+        nextCompleted,
+        nextCompleted ? Date.now() : null,
+      ),
+    );
+    try {
+      const persisted = toggleTodayItemCompleted(item.kind, item.id);
+      if (persisted !== nextCompleted) {
+        setItems((current) =>
+          toggleCompletionInList(
+            current,
+            item.kind,
+            item.id,
+            persisted,
+            persisted ? Date.now() : null,
+          ),
+        );
+      }
+      void Haptics.notificationAsync(
+        persisted
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Warning,
+      );
+    } catch {
+      setItems((current) =>
+        toggleCompletionInList(
+          current,
+          item.kind,
+          item.id,
+          item.completed,
+          item.completedAt,
+        ),
+      );
+      setActionError('La mise à jour a échoué. Réessayez.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setPendingKey(null);
+    }
+  };
+
+  const progress = summarizeToday(items);
+  const ratio = progress.total === 0 ? 0 : progress.completed / progress.total;
+  const percent = Math.round(ratio * 100);
+  const progressLabel = `${progress.completed} sur ${progress.total} ${
+    progress.total > 1 ? 'faites' : 'faite'
+  }`;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={[styles.title, { color: colors.text }]}>Habitudes</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            {habits.length === 0
-              ? 'Planifiez vos habitudes récurrentes'
-              : `${habits.length} habitude${habits.length > 1 ? 's' : ''} planifiée${habits.length > 1 ? 's' : ''}`}
-          </Text>
-        </View>
-        <View style={styles.headerActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Voir les tâches"
-            hitSlop={8}
-            onPress={() => router.push('/tasks')}
-            style={({ pressed }) => [
-              styles.tasksButton,
-              {
-                backgroundColor: colors.surfaceMuted,
-                borderColor: colors.border,
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.tasksLabel, { color: colors.text }]}>Tâches</Text>
-          </Pressable>
+        <View style={styles.titleRow}>
+          <View style={styles.headerText}>
+            <Text style={[styles.title, { color: colors.text }]}>Aujourd’hui</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>{todayLabel}</Text>
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Réglages"
             hitSlop={8}
             onPress={() => router.push('/settings')}
             style={({ pressed }) => [
-              styles.settingsButton,
+              styles.iconButton,
               {
                 backgroundColor: colors.surfaceMuted,
                 borderColor: colors.border,
@@ -77,19 +153,40 @@ export default function HabitListScreen() {
               },
             ]}
           >
-            <Text style={[styles.settingsIcon, { color: colors.text }]}>⚙︎</Text>
+            <Text style={[styles.icon, { color: colors.text }]}>⚙︎</Text>
           </Pressable>
           <ThemeToggle />
+        </View>
+        <View style={styles.navRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Nouvelle habitude"
-            onPress={openNewHabit}
+            accessibilityLabel="Gérer les habitudes"
+            onPress={() => router.push('/habits')}
             style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 },
+              styles.navButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
             ]}
           >
-            <Text style={[styles.addLabel, { color: colors.onPrimary }]}>+</Text>
+            <Text style={[styles.navLabel, { color: colors.text }]}>Habitudes</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Gérer les tâches"
+            onPress={() => router.push('/tasks')}
+            style={({ pressed }) => [
+              styles.navButton,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Text style={[styles.navLabel, { color: colors.text }]}>Tâches</Text>
           </Pressable>
         </View>
       </View>
@@ -101,26 +198,63 @@ export default function HabitListScreen() {
         </View>
       ) : null}
 
-      {!loadError && habits.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucune habitude pour le moment</Text>
-          <Text style={[styles.emptyDetail, { color: colors.textMuted }]}>
-            Créez votre première habitude récurrente et choisissez sa récurrence et son créneau.
-          </Text>
-          <Button title="Créer une habitude" onPress={openNewHabit} style={styles.emptyButton} />
+      {actionError ? (
+        <View style={[styles.messageCard, { backgroundColor: colors.dangerSoft }]}>
+          <Text style={[styles.messageText, { color: colors.danger }]}>{actionError}</Text>
         </View>
       ) : null}
 
-      {!loadError && habits.length > 0 ? (
+      {!loadError && loaded && items.length > 0 ? (
+        <View style={[styles.progressCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.progressHeader}>
+            <Text style={[styles.progressLabel, { color: colors.text }]}>{progressLabel}</Text>
+            <Text style={[styles.progressPercent, { color: colors.textMuted }]}>{percent} %</Text>
+          </View>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={progressLabel}
+            accessibilityValue={{ min: 0, max: progress.total, now: progress.completed }}
+            style={[styles.progressTrack, { backgroundColor: colors.surfaceMuted }]}
+          >
+            <View
+              style={[
+                styles.progressFill,
+                { backgroundColor: colors.primary, width: `${percent}%` },
+              ]}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {!loadError && loaded && items.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            Rien de prévu aujourd’hui
+          </Text>
+          <Text style={[styles.emptyDetail, { color: colors.textMuted }]}>
+            Ajoutez une habitude ou une tâche pour suivre votre journée depuis cet écran.
+          </Text>
+          <View style={styles.emptyActions}>
+            <Button title="Voir les habitudes" variant="secondary" onPress={() => router.push('/habits')} />
+            <Button title="Nouvelle tâche" onPress={() => router.push('/task/new')} />
+          </View>
+        </View>
+      ) : null}
+
+      {!loadError && items.length > 0 ? (
         <FlatList
-          data={habits}
-          keyExtractor={(item) => item.id}
+          data={items}
+          keyExtractor={(item) => item.key}
+          extraData={pendingKey}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           renderItem={({ item }) => (
-            <HabitCard
-              habit={item}
-              onPress={() => router.push({ pathname: '/habit/[id]', params: { id: item.id } })}
+            <TodayItemCard
+              item={item}
+              categoryName={categoryName(item.categoryId)}
+              busy={pendingKey === item.key}
+              onToggle={() => handleToggle(item)}
+              onPress={() => openItem(item)}
             />
           )}
         />
@@ -134,13 +268,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.md,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   headerText: {
     flex: 1,
@@ -152,25 +288,9 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: typography.small,
+    fontWeight: '600',
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  tasksButton: {
-    height: 40,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tasksLabel: {
-    fontSize: typography.small,
-    fontWeight: '700',
-  },
-  settingsButton: {
+  iconButton: {
     width: 40,
     height: 40,
     borderRadius: radius.pill,
@@ -178,21 +298,56 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  settingsIcon: {
+  icon: {
     fontSize: 18,
     fontWeight: '600',
   },
-  addButton: {
-    width: 40,
-    height: 40,
+  navRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  navButton: {
+    flex: 1,
+    minHeight: 40,
     borderRadius: radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
-  addLabel: {
-    fontSize: 24,
-    lineHeight: 28,
+  navLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
+  },
+  progressCard: {
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    gap: spacing.sm,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  progressLabel: {
+    fontSize: typography.small,
+    fontWeight: '700',
+  },
+  progressPercent: {
+    fontSize: typography.small,
     fontWeight: '600',
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: radius.pill,
   },
   listContent: {
     paddingHorizontal: spacing.xl,
@@ -219,13 +374,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
-  emptyButton: {
-    marginTop: spacing.sm,
+  emptyActions: {
     alignSelf: 'stretch',
+    marginTop: spacing.sm,
+    gap: spacing.sm,
   },
   messageCard: {
     marginHorizontal: spacing.xl,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
     padding: spacing.lg,
     borderRadius: radius.lg,
     gap: spacing.md,

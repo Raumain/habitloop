@@ -1,6 +1,6 @@
 ---
 objective: "Afficher dans la liste Aujourd'hui les habitudes planifiées et les tâches échues le jour courant, triées par criticité, avec une complétion cochable/décochable persistée localement."
-status: in-progress
+status: implemented
 ---
 
 # Plan: Suivre sa journée

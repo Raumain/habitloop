@@ -34,9 +34,10 @@ npx expo export --platform android --output-dir dist
 
 ## Architecture
 
-- `app/` — routes `expo-router` : liste des habitudes (`index.tsx`) et formulaire création/édition (`habit/[id].tsx`)
+- `app/` — routes `expo-router` : liste Aujourd’hui (`index.tsx`), gestion des habitudes (`habits.tsx`, formulaire `habit/[id].tsx`), tâches (`tasks.tsx`, `task/[id].tsx`) et réglages (`settings.tsx`, `category/[id].tsx`)
 - `src/db/` — client `expo-sqlite` (`enableChangeListener: true`), schéma Drizzle, migrations SQL bundlées via Metro et repositories typés
 - `src/modules/habits/` — types, validation, description française, calcul de récurrence (`isHabitDueOnDate`) et service de persistance
+- `src/modules/today/` — composition et tri de la liste du jour (habitudes dues et tâches à échéance) et bascule de complétion persistée
 - `src/theme/` — tokens clair/sombre et préférence de thème persistée
 - `src/components/` — primitives d’interface (boutons avec retour haptique, champs, cartes, bascule de thème)
 - `drizzle/` — migrations SQL générées et `migrations.js` consommé par `useMigrations`
@@ -51,7 +52,7 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 
 ## Story #2 — Gérer ses catégories
 
-- Accès aux réglages depuis l’écran Habitudes (bouton ⚙︎), liste des catégories et formulaire de création / renommage / suppression (`app/settings.tsx`, `app/category/[id].tsx`).
+- Accès aux réglages depuis l’écran Aujourd’hui (bouton ⚙︎), liste des catégories et formulaire de création / renommage / suppression (`app/settings.tsx`, `app/category/[id].tsx`).
 - Données stockées localement dans la table SQLite `categories` (migration `drizzle/0001_categories.sql`) ; aucune requête réseau.
 - Catégorie système « Non catégorisé » semée par la migration, non renommable et non supprimable ; suppression d’une catégorie utilisateur : les habitudes liées retombent sur « Non catégorisé ».
 - Unicité des noms contrôlée sans tenir compte de la casse ni des espaces superflus, en plus d’un index unique SQL.
@@ -60,9 +61,17 @@ Les écrans ne dépendent que des modules métier ; aucune requête réseau n’
 
 ## Story #3 — Ajouter une tâche ponctuelle catégorisée
 
-- Accès à la liste des tâches depuis l’écran Habitudes (bouton « Tâches »), création / modification / suppression dans `app/tasks.tsx` et `app/task/[id].tsx`.
+- Accès à la liste des tâches depuis l’écran Aujourd’hui (bouton « Tâches »), création / modification / suppression dans `app/tasks.tsx` et `app/task/[id].tsx`.
 - Une tâche porte un nom, une date d’échéance (`JJ/MM/AAAA` saisie, stockée en date locale `AAAA-MM-JJ` dans `tasks.due_date`), une criticité (`normal`, `important`, `urgent`) et une catégorie existante (sélection parmi les catégories ; « Non catégorisé » stocké comme `category_id NULL`, suppression d’une catégorie → tâches liées décatégorisées).
 - Validation : date d’échéance obligatoire et jamais dans le passé (une tâche déjà en retard peut conserver sa date existante lors d’une modification) ; catégorie existante vérifiée.
 - Migration `drizzle/0002_amusing_tyrannus.sql` (table `tasks` et index sur `due_date` et `category_id`), module `src/modules/tasks/`, repository `src/db/repositories/tasks.ts`.
 - Données conservées localement dans SQLite, aucune requête réseau.
+- Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
+
+## Story #4 — Suivre sa journée
+
+- La route racine (`app/index.tsx`) affiche la liste « Aujourd’hui » : habitudes planifiées le jour courant et tâches dont la date d’échéance est aujourd’hui, triées urgent puis important puis normal, avec mise en évidence des entrées urgentes (bordure et badge).
+- Chaque entrée se coche ou se décoche en un geste (case accessible avec retour haptique) ; l’état est visible immédiatement et conservé localement dans la table SQLite `completions` (migration `drizzle/0003_completions.sql`), avec une seule complétion par occurrence et par jour local.
+- Un compteur et une barre d’avancement résument les entrées faites sur le total du jour ; les entrées se modifient en appuyant sur leur contenu.
+- La gestion des habitudes est déplacée vers `app/habits.tsx`, accessible depuis l’en-tête d’Aujourd’hui avec les tâches et les réglages ; aucune requête réseau n’est effectuée.
 - Limite de validation : l’émulateur Android n’est pas disponible dans l’environnement de la story ; validations exécutées : typecheck, tests unitaires, lint et export du bundle Android.
