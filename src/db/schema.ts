@@ -52,6 +52,25 @@ export const tasks = sqliteTable(
   ],
 );
 
+export const completions = sqliteTable(
+  'completions',
+  {
+    id: text('id').primaryKey(),
+    itemType: text('item_type', { enum: ['habit', 'task'] }).notNull(),
+    itemId: text('item_id').notNull(),
+    completedOn: text('completed_on').notNull(),
+    completedAt: integer('completed_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('completions_item_day_unique').on(
+      table.itemType,
+      table.itemId,
+      table.completedOn,
+    ),
+    index('completions_completed_on_idx').on(table.completedOn),
+  ],
+);
+
 export const appSettings = sqliteTable('app_settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
@@ -63,4 +82,6 @@ export type HabitRow = typeof habits.$inferSelect;
 export type NewHabitRow = typeof habits.$inferInsert;
 export type TaskRow = typeof tasks.$inferSelect;
 export type NewTaskRow = typeof tasks.$inferInsert;
+export type CompletionRow = typeof completions.$inferSelect;
+export type NewCompletionRow = typeof completions.$inferInsert;
 export type AppSettingRow = typeof appSettings.$inferSelect;

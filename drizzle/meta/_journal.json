@@ -22,6 +22,13 @@
       "when": 1798552468441,
       "tag": "0002_amusing_tyrannus",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798552740252,
+      "tag": "0003_completions",
+      "breakpoints": true
     }
   ]
 }

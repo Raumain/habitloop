@@ -175,4 +175,47 @@ describe('migrations SQLite', () => {
 
     database.close();
   });
+
+  test('persiste une complétion unique par occurrence et par jour', () => {
+    const database = new Database(':memory:');
+    applyMigrations(database);
+
+    const tables = database
+      .query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all()
+      .map((row) => row.name);
+    expect(tables).toContain('completions');
+
+    const insert = database.query(
+      `INSERT INTO completions (id, item_type, item_id, completed_on, completed_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+
+    insert.run('habit:h1:2026-12-29', 'habit', 'h1', '2026-12-29', 100);
+    const saved = database
+      .query<
+        { id: string; completed_on: string; completed_at: number },
+        [string]
+      >('SELECT id, completed_on, completed_at FROM completions WHERE item_id = ?')
+      .get('h1');
+    expect(saved).toEqual({
+      id: 'habit:h1:2026-12-29',
+      completed_on: '2026-12-29',
+      completed_at: 100,
+    });
+
+    expect(() =>
+      insert.run('habit:h1:2026-12-29-doublon', 'habit', 'h1', '2026-12-29', 200),
+    ).toThrow();
+
+    insert.run('habit:h1:2026-12-30', 'habit', 'h1', '2026-12-30', 300);
+    insert.run('task:h1:2026-12-29', 'task', 'h1', '2026-12-29', 400);
+
+    const count = database
+      .query<{ count: number }, []>('SELECT COUNT(*) AS count FROM completions')
+      .get();
+    expect(count).toEqual({ count: 3 });
+
+    database.close();
+  });
 });
