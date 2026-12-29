@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { SwipeToDelete } from '@/components/swipe-to-delete';
 import { CRITICALITY_LABELS } from '@/modules/tasks/types';
 import {
   ITEM_CARD_HINT,
@@ -18,6 +19,7 @@ interface TodayItemCardProps {
   busy?: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  onDelete: () => void;
 }
 
 function badgeColors(
@@ -39,6 +41,7 @@ export function TodayItemCard({
   busy = false,
   onToggle,
   onEdit,
+  onDelete,
 }: TodayItemCardProps) {
   const { colors } = useTheme();
   const urgent = item.criticality === 'urgent';
@@ -67,35 +70,36 @@ export function TodayItemCard({
   };
 
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
-      accessibilityHint={ITEM_CARD_HINT}
-      accessibilityState={{ checked: item.completed, disabled: busy }}
-      accessibilityActions={buildItemCardAccessibilityActions(item.completed)}
-      onAccessibilityAction={(event) => {
-        const action = resolveItemCardAction(event.nativeEvent.actionName);
-        if (action === 'toggle') {
-          handleToggle();
-        } else if (action === 'edit') {
-          handleEdit();
-        }
-      }}
-      disabled={busy}
-      delayLongPress={450}
-      onPress={handleToggle}
-      onLongPress={handleEdit}
-      style={({ pressed }) => [
-        styles.card,
-        {
-          backgroundColor: urgent && !item.completed ? colors.dangerSoft : colors.surface,
-          borderColor: urgent ? colors.danger : colors.border,
-          borderWidth: urgent ? 2 : 1,
-          opacity: busy ? 0.5 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
-        },
-      ]}
-    >
+    <SwipeToDelete kind={item.kind} itemName={item.name} disabled={busy} onDelete={onDelete}>
+      <Pressable
+          accessibilityRole="checkbox"
+        accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
+        accessibilityHint={ITEM_CARD_HINT}
+        accessibilityState={{ checked: item.completed, disabled: busy }}
+        accessibilityActions={buildItemCardAccessibilityActions(item.completed)}
+        onAccessibilityAction={(event) => {
+          const action = resolveItemCardAction(event.nativeEvent.actionName);
+          if (action === 'toggle') {
+            handleToggle();
+          } else if (action === 'edit') {
+            handleEdit();
+          }
+        }}
+        disabled={busy}
+        delayLongPress={450}
+        onPress={handleToggle}
+        onLongPress={handleEdit}
+        style={({ pressed }) => [
+          styles.card,
+          {
+            backgroundColor: urgent && !item.completed ? colors.dangerSoft : colors.surface,
+            borderColor: urgent ? colors.danger : colors.border,
+            borderWidth: urgent ? 2 : 1,
+            opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+            transform: [{ scale: pressed ? 0.98 : 1 }],
+          },
+        ]}
+      >
       <View
         style={[
           styles.statusDot,
@@ -134,7 +138,8 @@ export function TodayItemCard({
           {metaParts.join(' · ')}
         </Text>
       </View>
-    </Pressable>
+      </Pressable>
+    </SwipeToDelete>
   );
 }
 

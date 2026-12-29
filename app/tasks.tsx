@@ -13,6 +13,7 @@ import {
   listCategories,
   type Category,
 } from '@/modules/categories';
+import { buildDeleteErrorMessage, deleteItemWithUndo } from '@/modules/deletion';
 import { listTasks, type Task } from '@/modules/tasks';
 import { listTaskCompletionStates, toggleTodayItemCompleted } from '@/modules/today';
 import { useUndoStore } from '@/store/undo-store';
@@ -94,6 +95,18 @@ export default function TaskListScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setPendingId(null);
+    }
+  };
+
+  const handleDelete = (task: Task) => {
+    setActionError(null);
+    try {
+      deleteItemWithUndo('task', task.id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      reload();
+    } catch {
+      setActionError(buildDeleteErrorMessage('task'));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
 
@@ -183,6 +196,7 @@ export default function TaskListScreen() {
               busy={pendingId === item.id}
               onToggle={() => handleToggle(item)}
               onEdit={() => openEdit(item)}
+              onDelete={() => handleDelete(item)}
             />
           )}
         />

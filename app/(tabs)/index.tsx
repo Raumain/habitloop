@@ -9,6 +9,7 @@ import { QuickAddSheet } from '@/components/quick-add-sheet';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { TodayItemCard } from '@/components/today-item-card';
 import { listCategories, type Category } from '@/modules/categories';
+import { buildDeleteErrorMessage, deleteItemWithUndo } from '@/modules/deletion';
 import {
   NOTIFICATION_PERMISSION_ERROR_MESSAGE,
   getNotificationPermissionState,
@@ -181,6 +182,18 @@ export default function TodayScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setPendingKey(null);
+    }
+  };
+
+  const handleDelete = (item: TodayItem) => {
+    setActionError(null);
+    try {
+      deleteItemWithUndo(item.kind, item.id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      reload();
+    } catch {
+      setActionError(buildDeleteErrorMessage(item.kind));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
 
@@ -460,6 +473,7 @@ export default function TodayScreen() {
                     busy={pendingKey === item.key}
                     onToggle={() => handleToggle(item)}
                     onEdit={() => openItem(item)}
+                    onDelete={() => handleDelete(item)}
                   />
                 ))}
                 {group.completed.length > 0 ? (
@@ -494,6 +508,7 @@ export default function TodayScreen() {
                             busy={pendingKey === item.key}
                             onToggle={() => handleToggle(item)}
                             onEdit={() => openItem(item)}
+                            onDelete={() => handleDelete(item)}
                           />
                         ))
                       : null}
