@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +14,7 @@ import {
   type Category,
 } from '@/modules/categories';
 import { listTasks, type Task } from '@/modules/tasks';
+import { listTaskCompletionStates, toggleTodayItemCompleted } from '@/modules/today';
 import { radius, spacing, typography } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -21,14 +23,20 @@ export default function TaskListScreen() {
   const { colors } = useTheme();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [completionStates, setCompletionStates] = useState<Record<string, boolean>>({});
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     try {
-      setTasks(listTasks());
+      const loadedTasks = listTasks();
+      setTasks(loadedTasks);
+      setCompletionStates(listTaskCompletionStates(loadedTasks));
       setCategories(listCategories());
       setLoadError(null);
+      setActionError(null);
       setLoaded(true);
     } catch {
       setLoadError('Impossible de charger les tâches enregistrées.');
@@ -51,6 +59,38 @@ export default function TaskListScreen() {
 
   const openNewTask = () => {
     router.push('/task/new');
+  };
+
+  const openEdit = (task: Task) => {
+    router.push({ pathname: '/task/[id]', params: { id: task.id } });
+  };
+
+  const handleToggle = (task: Task) => {
+    if (pendingId === task.id) {
+      return;
+    }
+    const previousCompleted = completionStates[task.id] === true;
+    const nextCompleted = !previousCompleted;
+    setActionError(null);
+    setPendingId(task.id);
+    setCompletionStates((current) => ({ ...current, [task.id]: nextCompleted }));
+    try {
+      const persisted = toggleTodayItemCompleted('task', task.id, new Date());
+      if (persisted !== nextCompleted) {
+        setCompletionStates((current) => ({ ...current, [task.id]: persisted }));
+      }
+      void Haptics.notificationAsync(
+        persisted
+          ? Haptics.NotificationFeedbackType.Success
+          : Haptics.NotificationFeedbackType.Warning,
+      );
+    } catch {
+      setCompletionStates((current) => ({ ...current, [task.id]: previousCompleted }));
+      setActionError('La mise à jour a échoué. Réessayez.');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setPendingId(null);
+    }
   };
 
   const categoryName = (categoryId: string | null): string => {
@@ -107,6 +147,14 @@ export default function TaskListScreen() {
         </View>
       ) : null}
 
+      {actionError ? (
+        <View style={[styles.messageCard, { backgroundColor: colors.dangerSoft }]}>
+          <Text accessibilityLiveRegion="polite" style={[styles.messageText, { color: colors.danger }]}>
+            {actionError}
+          </Text>
+        </View>
+      ) : null}
+
       {!loadError && loaded && tasks.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucune tâche pour le moment</Text>
@@ -127,7 +175,10 @@ export default function TaskListScreen() {
             <TaskCard
               task={item}
               categoryName={categoryName(item.categoryId)}
-              onPress={() => router.push({ pathname: '/task/[id]', params: { id: item.id } })}
+              completed={completionStates[item.id] === true}
+              busy={pendingId === item.id}
+              onToggle={() => handleToggle(item)}
+              onEdit={() => openEdit(item)}
             />
           )}
         />

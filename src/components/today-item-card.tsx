@@ -2,7 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CRITICALITY_LABELS } from '@/modules/tasks/types';
-import type { TodayItem } from '@/modules/today/types';
+import {
+  ITEM_CARD_HINT,
+  buildItemCardAccessibilityActions,
+  buildItemToggleLabel,
+  resolveItemCardAction,
+  type TodayItem,
+} from '@/modules/today';
 import { radius, spacing, typography, type ThemeColors } from '@/theme/tokens';
 import { useTheme } from '@/theme/theme-provider';
 
@@ -11,7 +17,7 @@ interface TodayItemCardProps {
   categoryName: string | null;
   busy?: boolean;
   onToggle: () => void;
-  onPress: () => void;
+  onEdit: () => void;
 }
 
 function badgeColors(
@@ -32,7 +38,7 @@ export function TodayItemCard({
   categoryName,
   busy = false,
   onToggle,
-  onPress,
+  onEdit,
 }: TodayItemCardProps) {
   const { colors } = useTheme();
   const urgent = item.criticality === 'urgent';
@@ -43,56 +49,68 @@ export function TodayItemCard({
     item.overdue ? 'En retard' : null,
     categoryName,
   ].filter((part): part is string => typeof part === 'string' && part.length > 0);
-  const toggleLabel = item.completed
-    ? `Retirer la marque de ${item.name}`
-    : `Marquer ${item.name} comme fait`;
 
   const handleToggle = () => {
+    if (busy) {
+      return;
+    }
     void Haptics.selectionAsync();
     onToggle();
   };
 
+  const handleEdit = () => {
+    if (busy) {
+      return;
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onEdit();
+  };
+
   return (
-    <View
-      style={[
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={buildItemToggleLabel(item.name, item.completed)}
+      accessibilityHint={ITEM_CARD_HINT}
+      accessibilityState={{ checked: item.completed, disabled: busy }}
+      accessibilityActions={buildItemCardAccessibilityActions(item.completed)}
+      onAccessibilityAction={(event) => {
+        const action = resolveItemCardAction(event.nativeEvent.actionName);
+        if (action === 'toggle') {
+          handleToggle();
+        } else if (action === 'edit') {
+          handleEdit();
+        }
+      }}
+      disabled={busy}
+      delayLongPress={450}
+      onPress={handleToggle}
+      onLongPress={handleEdit}
+      style={({ pressed }) => [
         styles.card,
         {
           backgroundColor: urgent && !item.completed ? colors.dangerSoft : colors.surface,
           borderColor: urgent ? colors.danger : colors.border,
           borderWidth: urgent ? 2 : 1,
+          opacity: busy ? 0.5 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
         },
       ]}
     >
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={toggleLabel}
-        accessibilityState={{ checked: item.completed, disabled: busy }}
-        disabled={busy}
-        hitSlop={8}
-        onPress={handleToggle}
-        style={({ pressed }) => [
-          styles.checkbox,
+      <View
+        style={[
+          styles.statusDot,
           {
             borderColor: item.completed ? colors.primary : colors.border,
             backgroundColor: item.completed ? colors.primary : colors.surface,
-            opacity: busy ? 0.5 : pressed ? 0.75 : 1,
-            transform: [{ scale: pressed ? 0.94 : 1 }],
           },
         ]}
       >
         {item.completed ? (
           <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>
         ) : null}
-      </Pressable>
+      </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Modifier ${item.name}, ${CRITICALITY_LABELS[item.criticality]}${
-          item.overdue ? ', en retard' : ''
-        }`}
-        onPress={onPress}
-        style={({ pressed }) => [styles.content, { opacity: pressed ? 0.75 : 1 }]}
-      >
+      <View style={styles.content}>
         <View style={styles.nameRow}>
           <Text
             numberOfLines={2}
@@ -115,8 +133,8 @@ export function TodayItemCard({
         <Text numberOfLines={2} style={[styles.meta, { color: colors.textMuted }]}>
           {metaParts.join(' · ')}
         </Text>
-      </Pressable>
-    </View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -128,7 +146,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  checkbox: {
+  statusDot: {
     width: 30,
     height: 30,
     borderRadius: radius.pill,

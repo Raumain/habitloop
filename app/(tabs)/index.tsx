@@ -454,7 +454,7 @@ export default function TodayScreen() {
                     categoryName={null}
                     busy={pendingKey === item.key}
                     onToggle={() => handleToggle(item)}
-                    onPress={() => openItem(item)}
+                    onEdit={() => openItem(item)}
                   />
                 ))}
                 {group.completed.length > 0 ? (
@@ -488,7 +488,7 @@ export default function TodayScreen() {
                             categoryName={null}
                             busy={pendingKey === item.key}
                             onToggle={() => handleToggle(item)}
-                            onPress={() => openItem(item)}
+                            onEdit={() => openItem(item)}
                           />
                         ))
                       : null}

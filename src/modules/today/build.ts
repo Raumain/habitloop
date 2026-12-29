@@ -256,6 +256,42 @@ export function toggleCompletionInList(
   );
 }
 
+export interface CompletionStateRow {
+  itemType: string;
+  itemId: string;
+  completedOn: string;
+}
+
+export function buildHabitCompletionStates(
+  completions: readonly CompletionStateRow[],
+  completedOn: string,
+): Record<string, boolean> {
+  const states: Record<string, boolean> = {};
+  for (const completion of completions) {
+    if (completion.itemType === 'habit' && completion.completedOn === completedOn) {
+      states[completion.itemId] = true;
+    }
+  }
+  return states;
+}
+
+export function buildTaskCompletionStates(
+  completions: readonly CompletionStateRow[],
+  tasks: readonly { id: string; dueDate: string }[],
+): Record<string, boolean> {
+  const completedKeys = new Set<string>();
+  for (const completion of completions) {
+    if (completion.itemType === 'task') {
+      completedKeys.add(`${completion.itemId}:${completion.completedOn}`);
+    }
+  }
+  const states: Record<string, boolean> = {};
+  for (const task of tasks) {
+    states[task.id] = completedKeys.has(`${task.id}:${task.dueDate}`);
+  }
+  return states;
+}
+
 export function summarizeToday(items: readonly TodayItem[]): TodayProgress {
   const total = items.length;
   const completed = items.filter((item) => item.completed).length;
